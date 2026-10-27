@@ -21,6 +21,12 @@ const searchRoutes = require('./routes/search');
 // Load environment variables
 dotenv.config();
 
+// Refuse to start without a JWT secret, since tokens could not be signed or verified
+if (!process.env.JWT_SECRET) {
+    console.error('JWT_SECRET is not set. Add it to your .env file before starting the server.');
+    process.exit(1);
+}
+
 // Initialize Express app
 const app = express();
 const server = http.createServer(app);

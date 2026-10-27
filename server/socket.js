@@ -1,9 +1,11 @@
 // MentorConnect - Socket.io Server
 const socketIO = require('socket.io');
+const jwt = require('jsonwebtoken');
 const Message = require('./models/Message');
 const Conversation = require('./models/Conversation');
 const User = require('./models/User');
 const mongoose = require('mongoose');
+const { getJwtSecret } = require('./utils/jwt');
 
 // Track active users
 const onlineUsers = new Map();
@@ -16,23 +18,35 @@ function createSocketServer(server) {
         }
     });
 
+    // Require a valid JWT (sent as auth.token) before accepting a connection.
+    // Handlers below act only as the user in the token, never a user ID sent by the client.
+    io.use((socket, next) => {
+        const token = socket.handshake.auth?.token;
+
+        if (!token) {
+            return next(new Error('Authentication required'));
+        }
+
+        try {
+            const decoded = jwt.verify(token, getJwtSecret());
+            socket.userId = decoded.user.id;
+            next();
+        } catch (err) {
+            next(new Error('Invalid token'));
+        }
+    });
+
     // Connection event
     io.on('connection', (socket) => {
         console.log('New client connected:', socket.id);
-        let currentUserId = null;
+        const currentUserId = socket.userId;
 
         // Join user rooms
-        socket.on('join-user-rooms', async (data) => {
-            const { userId } = data;
-            
-            if (!userId) {
-                console.error('No user ID provided for room join');
-                return;
-            }
-            
+        socket.on('join-user-rooms', async () => {
+            const userId = currentUserId;
+
             console.log(`User ${userId} joining their room`);
-            currentUserId = userId;
-            
+
             // Track online status
             onlineUsers.set(userId, {
                 socketId: socket.id,
@@ -116,9 +130,10 @@ function createSocketServer(server) {
         // Handle sending a message
         socket.on('send-message', async (data) => {
             try {
-                const { conversationId, senderId, message, isNewConversation } = data;
-                
-                if (!conversationId || !senderId || !message) {
+                const { conversationId, message, isNewConversation } = data;
+                const senderId = currentUserId;
+
+                if (!conversationId || !message) {
                     console.error('Missing required fields for sending message');
                     socket.emit('error', { message: 'Missing required fields' });
                     return;
@@ -137,7 +152,13 @@ function createSocketServer(server) {
                         socket.emit('error', { message: 'Invalid conversation ID format' });
                         return;
                     }
-                    
+
+                    // Users can only start conversations they are part of
+                    if (!participantIds.includes(senderId)) {
+                        socket.emit('error', { message: 'Not authorized to start this conversation' });
+                        return;
+                    }
+
                     // Check if a conversation already exists between these users
                     conversation = await Conversation.findOne({
                         participants: { $all: participantIds },
@@ -180,8 +201,11 @@ function createSocketServer(server) {
                         });
                     }
                 } else {
-                    // Find existing conversation
-                    conversation = await Conversation.findById(conversationId);
+                    // Find existing conversation the sender is part of
+                    conversation = await Conversation.findOne({
+                        _id: conversationId,
+                        participants: senderId
+                    });
                     
                     if (!conversation) {
                         socket.emit('error', { message: 'Conversation not found' });
@@ -250,27 +274,31 @@ function createSocketServer(server) {
         // Handle marking messages as read
         socket.on('mark-messages-read', async (data) => {
             try {
-                const { conversationId, userId } = data;
-                
-                if (!conversationId || !userId) {
+                const { conversationId } = data;
+                const userId = currentUserId;
+
+                if (!conversationId) {
                     console.error('Missing required fields for marking messages as read:', data);
                     socket.emit('error', { message: 'Missing required fields' });
                     return;
                 }
-                
+
                 console.log(`Marking messages as read in conversation ${conversationId} for user ${userId}`);
-                
-                // Find the conversation
-                const conversation = await Conversation.findById(conversationId);
+
+                // Find the conversation, only if this user is part of it
+                const conversation = await Conversation.findOne({
+                    _id: conversationId,
+                    participants: userId
+                });
                 if (!conversation) {
                     console.error(`Conversation ${conversationId} not found`);
                     socket.emit('error', { message: 'Conversation not found' });
                     return;
                 }
-                
+
                 // Find all unread messages in this conversation not sent by the user
                 const messages = await Message.find({
-                    conversation: conversationId,
+                    conversation: conversation._id,
                     sender: { $ne: userId },
                     'readBy.user': { $ne: userId },
                     isRead: false
@@ -333,16 +361,10 @@ function createSocketServer(server) {
         });
 
         // Handle getting user conversations
-        socket.on('get-conversations', async (data) => {
+        socket.on('get-conversations', async () => {
             try {
-                const { userId } = data;
-                
-                if (!userId) {
-                    console.error('Missing user ID for getting conversations');
-                    socket.emit('error', { message: 'Missing user ID' });
-                    return;
-                }
-                
+                const userId = currentUserId;
+
                 console.log(`Getting conversations for user ${userId}`);
                 
                 // Find all conversations this user is part of
@@ -430,9 +452,19 @@ function createSocketServer(server) {
                 }
                 
                 console.log(`Getting messages for conversation ${conversationId}`);
-                
+
+                // Only participants can read a conversation's messages
+                const conversation = await Conversation.findOne({
+                    _id: conversationId,
+                    participants: currentUserId
+                });
+                if (!conversation) {
+                    socket.emit('error', { message: 'Conversation not found' });
+                    return;
+                }
+
                 // Create query object
-                let query = { conversation: conversationId };
+                let query = { conversation: conversation._id };
                 
                 // Add date filter if 'before' is provided
                 if (before) {

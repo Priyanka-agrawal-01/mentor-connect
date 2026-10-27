@@ -1,5 +1,6 @@
 // Authentication Middleware
 const jwt = require('jsonwebtoken');
+const { getJwtSecret } = require('../utils/jwt');
 
 module.exports = function(req, res, next) {
     // Get token from header
@@ -15,7 +16,7 @@ module.exports = function(req, res, next) {
     
     // Verify token
     try {
-        const decoded = jwt.verify(token, process.env.JWT_SECRET || 'mentorconnect_secret');
+        const decoded = jwt.verify(token, getJwtSecret());
         
         // Add user from payload
         req.user = decoded.user;

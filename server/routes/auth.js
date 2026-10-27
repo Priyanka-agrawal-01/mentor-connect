@@ -2,9 +2,17 @@
 const express = require('express');
 const router = express.Router();
 const bcrypt = require('bcryptjs');
+const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
+const { OAuth2Client } = require('google-auth-library');
 const User = require('../models/User');
 const auth = require('../middleware/auth');
+const { getJwtSecret } = require('../utils/jwt');
+
+const googleClient = new OAuth2Client();
+
+// Account types a user may pick when signing up; admins must be promoted in the database
+const SELF_SIGNUP_USER_TYPES = ['student', 'mentor'];
 
 // @route   POST api/auth/register
 // @desc    Register a new user
@@ -12,7 +20,22 @@ const auth = require('../middleware/auth');
 router.post('/register', async (req, res) => {
     try {
         const { firstName, lastName, email, password, userType, batch, branch } = req.body;
-        
+
+        // Reject non-string credentials so query operators like {"$ne": null} can't reach MongoDB
+        if (typeof email !== 'string' || typeof password !== 'string' || !email || !password) {
+            return res.status(400).json({
+                success: false,
+                message: 'Email and password are required'
+            });
+        }
+
+        if (userType && !SELF_SIGNUP_USER_TYPES.includes(userType)) {
+            return res.status(400).json({
+                success: false,
+                message: 'Invalid user type'
+            });
+        }
+
         // Check if user exists
         let user = await User.findOne({ email });
         if (user) {
@@ -59,7 +82,7 @@ router.post('/register', async (req, res) => {
         
         jwt.sign(
             payload,
-            process.env.JWT_SECRET || 'mentorconnect_secret',
+            getJwtSecret(),
             { expiresIn: '7d' },
             (err, token) => {
                 if (err) throw err;
@@ -95,7 +118,15 @@ router.post('/register', async (req, res) => {
 router.post('/login', async (req, res) => {
     try {
         const { email, password } = req.body;
-        
+
+        // Reject non-string credentials so query operators like {"$ne": null} can't reach MongoDB
+        if (typeof email !== 'string' || typeof password !== 'string' || !email || !password) {
+            return res.status(400).json({
+                success: false,
+                message: 'Email and password are required'
+            });
+        }
+
         // Check if user exists
         const user = await User.findOne({ email });
         if (!user) {
@@ -128,7 +159,7 @@ router.post('/login', async (req, res) => {
         
         jwt.sign(
             payload,
-            process.env.JWT_SECRET || 'mentorconnect_secret',
+            getJwtSecret(),
             { expiresIn: '7d' },
             (err, token) => {
                 if (err) throw err;
@@ -195,26 +226,68 @@ router.get('/user', auth, async (req, res) => {
 router.post('/google', async (req, res) => {
     try {
         const { token, userType } = req.body;
-        
-        // In a real app, verify Google token and get user info
-        // For now, simulate this process with mock data
+
+        if (!process.env.GOOGLE_CLIENT_ID) {
+            return res.status(503).json({
+                success: false,
+                message: 'Google sign-in is not configured'
+            });
+        }
+
+        if (typeof token !== 'string' || !token) {
+            return res.status(400).json({
+                success: false,
+                message: 'Google ID token is required'
+            });
+        }
+
+        if (userType && !SELF_SIGNUP_USER_TYPES.includes(userType)) {
+            return res.status(400).json({
+                success: false,
+                message: 'Invalid user type'
+            });
+        }
+
+        // Verify the ID token with Google; user info comes only from the verified token
+        let googlePayload;
+        try {
+            const ticket = await googleClient.verifyIdToken({
+                idToken: token,
+                audience: process.env.GOOGLE_CLIENT_ID
+            });
+            googlePayload = ticket.getPayload();
+        } catch (err) {
+            return res.status(401).json({
+                success: false,
+                message: 'Invalid Google token'
+            });
+        }
+
+        if (!googlePayload || !googlePayload.email || !googlePayload.email_verified) {
+            return res.status(401).json({
+                success: false,
+                message: 'Google account email is not verified'
+            });
+        }
+
         const googleUser = {
-            email: req.body.email,
-            firstName: req.body.firstName,
-            lastName: req.body.lastName,
-            profileImage: req.body.profileImage
+            email: googlePayload.email,
+            firstName: googlePayload.given_name || googlePayload.name,
+            lastName: googlePayload.family_name,
+            profileImage: googlePayload.picture
         };
-        
+
         // Check if user exists
         let user = await User.findOne({ email: googleUser.email });
-        
+
         if (!user) {
             // Create new user
             user = new User({
                 firstName: googleUser.firstName,
                 lastName: googleUser.lastName,
                 email: googleUser.email,
-                password: 'google-oauth',  // This would be a random secure string in a real app
+                // Random password nobody knows, so this account can't be logged into via /login
+                password: crypto.randomBytes(32).toString('hex'),
                 userType: userType || 'student',
                 profileImage: googleUser.profileImage
             });
@@ -239,7 +312,7 @@ router.post('/google', async (req, res) => {
         
         jwt.sign(
             payload,
-            process.env.JWT_SECRET || 'mentorconnect_secret',
+            getJwtSecret(),
             { expiresIn: '7d' },
             (err, jwtToken) => {
                 if (err) throw err;
