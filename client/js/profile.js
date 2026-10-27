@@ -251,11 +251,15 @@ function renderProfileData(user) {
                 const badgeElement = document.createElement('div');
                 badgeElement.className = 'flex flex-col items-center justify-center bg-gray-100 p-2 rounded';
                 badgeElement.innerHTML = `
-                    <div class="w-12 h-12 flex items-center justify-center rounded-full ${badge.color} mb-1">
-                        <i class="${badge.icon} text-white"></i>
+                    <div class="w-12 h-12 flex items-center justify-center rounded-full mb-1">
+                        <i class="text-white"></i>
                     </div>
-                    <span class="text-xs text-center">${badge.name}</span>
+                    <span class="text-xs text-center"></span>
                 `;
+                // Set values as classes/text rather than HTML, since they come from the server
+                badgeElement.querySelector('div').classList.add(...String(badge.color || '').split(' ').filter(Boolean));
+                badgeElement.querySelector('i').classList.add(...String(badge.icon || '').split(' ').filter(Boolean));
+                badgeElement.querySelector('span').textContent = badge.name;
                 badgesContainer.appendChild(badgeElement);
             });
         } else {
@@ -271,11 +275,14 @@ function renderProfileData(user) {
             user.communities.forEach(community => {
                 const communityElement = document.createElement('li');
                 communityElement.innerHTML = `
-                    <a href="community-detail.html?id=${community._id}" class="flex items-center p-2 hover:bg-indigo-50 rounded transition">
+                    <a class="flex items-center p-2 hover:bg-indigo-50 rounded transition">
                         <span class="w-2 h-2 bg-indigo-600 rounded-full mr-2"></span>
-                        <span>${community.name}</span>
+                        <span></span>
                     </a>
                 `;
+                // Community names are user-created, so set them as text rather than HTML
+                communityElement.querySelector('a').href = `community-detail.html?id=${encodeURIComponent(community._id)}`;
+                communityElement.querySelector('a span:last-child').textContent = community.name;
                 communitiesContainer.appendChild(communityElement);
             });
         } else {
@@ -302,6 +309,11 @@ function setupProfileUI(isOwnProfile) {
             editProfileBtn.classList.remove('hidden');
         }
     } else {
+        // The edit button is visible by default in the page, so hide it on other people's profiles
+        if (editProfileBtn) {
+            editProfileBtn.classList.add('hidden');
+        }
+
         // Show message and mentorship buttons
         if (messageUserBtn) {
             messageUserBtn.classList.remove('hidden');
@@ -346,7 +358,9 @@ function populateEditForm(user) {
     document.getElementById('edit-batch').value = user.batch || '';
     document.getElementById('edit-branch').value = user.branch || '';
     document.getElementById('edit-bio').value = user.bio || '';
-    
+    // Shown for reference only; email can't be changed from this form
+    document.getElementById('edit-email').value = user.email || '';
+
     // Skills and interests
     document.getElementById('edit-skills').value = user.skills ? user.skills.join(', ') : '';
     document.getElementById('edit-interests').value = user.interests ? user.interests.join(', ') : '';
@@ -379,18 +393,21 @@ async function updateUserProfile() {
     
     try {
         await axios.put(`/api/users/${currentUser.id}`, updatedProfile);
-        
+
         // Close modal
         document.getElementById('edit-profile-modal').classList.add('hidden');
-        
+
         // Reload user data
         profileUser = await fetchUserData(currentUser.id);
         renderProfileData(profileUser);
-        
+
+        // Refresh the saved user so other pages show the new details
+        await checkAuthStatus();
+
         showToast('Profile updated successfully!', 'success');
     } catch (error) {
         console.error('Error updating profile:', error);
-        showToast('Error updating profile. Please try again.', 'error');
+        showToast(error.response?.data?.message || 'Error updating profile. Please try again.', 'error');
     }
 }
 
@@ -404,7 +421,7 @@ async function sendMentorshipRequest() {
     };
     
     try {
-        await axios.post('/api/mentorship/requests', mentorshipRequest);
+        await axios.post('/api/mentorships/requests', mentorshipRequest);
         
         // Close modal
         document.getElementById('mentorship-request-modal').classList.add('hidden');
@@ -415,7 +432,7 @@ async function sendMentorshipRequest() {
         showToast('Mentorship request sent successfully!', 'success');
     } catch (error) {
         console.error('Error sending mentorship request:', error);
-        showToast('Error sending mentorship request. Please try again.', 'error');
+        showToast(error.response?.data?.message || 'Error sending mentorship request. Please try again.', 'error');
     }
 }
 

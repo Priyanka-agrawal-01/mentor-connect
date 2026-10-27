@@ -201,6 +201,7 @@ async function calculateEngagementScore(user) {
 }
 
 module.exports = {
+    calculateMatchScore,
     matchUserWithMentors,
     spamDetection,
     verifyDocument,
