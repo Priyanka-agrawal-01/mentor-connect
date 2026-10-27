@@ -52,24 +52,17 @@ class SocketClient {
             return true;
         }
         
-        // Determine server URL based on current window location
-        let serverUrl;
-        const hostname = window.location.hostname;
-        const protocol = window.location.protocol === 'https:' ? 'https:' : 'http:';
-        
-        if (hostname === 'localhost' || hostname === '127.0.0.1') {
-            // For local development
-            serverUrl = `${protocol}//${hostname}:5000`;
-        } else {
-            // For production
-            serverUrl = `${protocol}//${hostname}`;
-        }
+        // The Express server serves both the pages and Socket.io, so connect to the same origin
+        // (login and API calls use relative /api URLs, which also need the page served by Express)
+        const serverUrl = window.location.origin;
         
         console.log(`Connecting to socket server at ${serverUrl}`);
         this.updateStatusIndicator('connecting');
         
         // Initialize socket connection
         this.socket = io(serverUrl, {
+            // The server rejects connections without a valid JWT; read it on every (re)connect
+            auth: (cb) => cb({ token: sessionStorage.getItem('token') }),
             reconnection: true,
             reconnectionAttempts: this.maxRetries,
             reconnectionDelay: this.retryDelay,

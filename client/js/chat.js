@@ -419,8 +419,8 @@ window.addEventListener('load', () => {
     
     const currentUser = JSON.parse(sessionStorage.getItem('currentUser') || '{}');
     
-    if (!currentUser || !currentUser.id) {
-        
+    if (!currentUser || !currentUser.id || !sessionStorage.getItem('token')) {
+
         window.location.href = 'login.html';
         return;
     }

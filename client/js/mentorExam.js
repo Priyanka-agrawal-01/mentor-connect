@@ -148,7 +148,7 @@ const mentorExam = {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
-                    'Authorization': `Bearer ${localStorage.getItem('token')}`
+                    'x-auth-token': sessionStorage.getItem('token') || ''
                 },
                 body: JSON.stringify(payload)
             });

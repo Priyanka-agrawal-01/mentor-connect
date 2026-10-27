@@ -11,7 +11,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
 function initializeDashboard() {
     const currentUser = JSON.parse(sessionStorage.getItem('currentUser') || '{}');
-    if (!currentUser.id) {
+    if (!currentUser.id || !sessionStorage.getItem('token')) {
         window.location.href = 'login.html';
         return;
     }

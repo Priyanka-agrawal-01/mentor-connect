@@ -16,17 +16,8 @@ document.addEventListener('DOMContentLoaded', function() {
     
     
     
-    const script = document.createElement('script');
-    script.src = 'js/mockUsers.js';
-    script.onload = function() {
-        
-        initializeMockUsersByEmail();
-        
-        
-        checkExistingLogin();
-    };
-    document.head.appendChild(script);
-    
+    checkExistingLogin();
+
     
     const loginTab = document.getElementById('login-tab');
     const signupTab = document.getElementById('signup-tab');
@@ -111,13 +102,103 @@ document.addEventListener('DOMContentLoaded', function() {
 });
 
 
-function initializeMockUsersByEmail() {
-    if (window.mockUsers && !window.mockUsersByEmail) {
-        window.mockUsersByEmail = {};
-        window.mockUsers.forEach(user => {
-            window.mockUsersByEmail[user.email] = user;
+// Send the login token with every axios request on pages that load axios before this file
+if (window.axios) {
+    axios.interceptors.request.use(config => {
+        const token = sessionStorage.getItem('token');
+        if (token) {
+            config.headers['x-auth-token'] = token;
+        }
+        return config;
+    });
+}
+
+
+// POST to an /api/auth endpoint; throws an Error with the server's message on failure
+async function postAuthRequest(url, body) {
+    let response;
+    try {
+        response = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body)
         });
-        console.log('Mock users by email initialized');
+    } catch (error) {
+        throw new Error('Could not reach the server. Please make sure it is running.');
+    }
+
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok || !data.success) {
+        throw new Error(data.message || 'Something went wrong. Please try again.');
+    }
+    return data;
+}
+
+
+// Shape a server user like the rest of the client expects (it was built around mockUsers.js)
+function toCurrentUser(user) {
+    return {
+        ...user,
+        id: user._id,
+        branches: user.branch ? [user.branch] : [],
+        batchYears: user.batch ? [user.batch] : [],
+        profileImage: user.profileImage || 'assets/profile-placeholder.svg',
+        isMentor: user.userType === 'mentor',
+        profileComplete: user.isProfileComplete
+    };
+}
+
+
+// Fetch the logged-in user's profile and save it as currentUser
+async function fetchCurrentUser(token) {
+    const response = await fetch('/api/auth/user', {
+        headers: { 'x-auth-token': token }
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok || !data.success) {
+        const error = new Error(data.message || 'Could not load your profile. Please try again.');
+        error.status = response.status;
+        throw error;
+    }
+
+    const currentUser = toCurrentUser(data.user);
+    sessionStorage.setItem('currentUser', JSON.stringify(currentUser));
+    return currentUser;
+}
+
+
+// Store the token from login/signup, load the user, and go to the dashboard
+async function completeLogin(token) {
+    sessionStorage.setItem('token', token);
+    try {
+        await fetchCurrentUser(token);
+    } catch (error) {
+        sessionStorage.removeItem('token');
+        throw error;
+    }
+    window.location.href = 'dashboard.html';
+}
+
+
+// Used by profile.js and ai-assistant.js: resolves to the logged-in user, or null if logged out
+async function checkAuthStatus() {
+    const token = sessionStorage.getItem('token');
+    const storedUser = JSON.parse(sessionStorage.getItem('currentUser') || 'null');
+    if (!token || !storedUser) {
+        return null;
+    }
+
+    try {
+        return await fetchCurrentUser(token);
+    } catch (error) {
+        if (error.status === 401) {
+            // Token expired or invalid
+            sessionStorage.removeItem('token');
+            sessionStorage.removeItem('currentUser');
+            return null;
+        }
+        // Server unreachable: keep going with the saved profile
+        return storedUser;
     }
 }
 
@@ -126,8 +207,8 @@ function checkExistingLogin() {
     const currentPath = window.location.pathname;
     const isLoginPage = currentPath.includes('login.html');
     const currentUser = JSON.parse(sessionStorage.getItem('currentUser') || '{}');
-    
-    if (currentUser && currentUser.id) {
+
+    if (currentUser && currentUser.id && sessionStorage.getItem('token')) {
         if (isLoginPage) {
             
             window.location.href = 'dashboard.html';
@@ -174,49 +255,45 @@ function showSignupForm() {
 }
 
 
-function handleLogin(event) {
-    event.preventDefault();
-    
-    const emailInput = document.getElementById('login-email');
-    const passwordInput = document.getElementById('login-password');
-    
-    if (!emailInput || !passwordInput) return;
-    
-    const email = emailInput.value.trim();
-    const password = passwordInput.value;
-    
-    if (!email || !password) {
-        showAuthError('Please enter both email and password.');
-        return;
-    }
-    
-    
-    if (!window.mockUsersByEmail && window.mockUsers) {
-        initializeMockUsersByEmail();
-    }
-    
-    
-    if (window.mockUsersByEmail && window.mockUsersByEmail[email]) {
-        const user = window.mockUsersByEmail[email];
-        
-        
-        if (user.password === password) {
-            
-            sessionStorage.setItem('currentUser', JSON.stringify(user));
-            console.log('User logged in:', user.firstName, user.lastName);
-            
-            
-            window.location.href = 'dashboard.html';
-        } else {
-            showAuthError('Invalid password. Try again.');
-        }
-    } else {
-        showAuthError('Email not found. Please check your email or sign up.');
+// Disable a form's submit button while its request is in flight
+function setSubmitting(form, isSubmitting) {
+    const submitButton = form.querySelector('button[type="submit"]');
+    if (submitButton) {
+        submitButton.disabled = isSubmitting;
+        submitButton.classList.toggle('opacity-50', isSubmitting);
     }
 }
 
 
-function handleSignup(event) {
+async function handleLogin(event) {
+    event.preventDefault();
+
+    const emailInput = document.getElementById('login-email');
+    const passwordInput = document.getElementById('login-password');
+
+    if (!emailInput || !passwordInput) return;
+
+    const email = emailInput.value.trim();
+    const password = passwordInput.value;
+
+    if (!email || !password) {
+        showAuthError('Please enter both email and password.');
+        return;
+    }
+
+    const form = event.target;
+    setSubmitting(form, true);
+    try {
+        const data = await postAuthRequest('/api/auth/login', { email, password });
+        await completeLogin(data.token);
+    } catch (error) {
+        showAuthError(error.message === 'Invalid credentials' ? 'Incorrect email or password.' : error.message);
+        setSubmitting(form, false);
+    }
+}
+
+
+async function handleSignup(event) {
     event.preventDefault();
     
     const firstNameInput = document.getElementById('first-name');
@@ -311,62 +388,46 @@ function handleSignup(event) {
     }
     
     
-    if (window.mockUsersByEmail && window.mockUsersByEmail[email]) {
-        showAuthError('This email is already registered. Please log in instead.');
-        return;
-    }
-    
-    
-    const newUser = {
-        id: 'user' + Date.now(), 
-        email: email,
-        password: password,
-        firstName: firstName,
-        lastName: lastName,
-        userType: userType,
-        branches: selectedBranches,
-        batchYears: selectedBatches,
-        interests: selectedInterests,
-        company: '',
-        position: '',
-        rating: 0,
-        reviewCount: 0,
-        skills: [],
-        profileImage: 'assets/profile-placeholder.svg',
-        status: 'active',
-        bio: '',
-        matchPercentage: 0,
-        verificationStatus: 'pending', 
-        verificationDoc: verificationDoc ? verificationDoc.name : '' 
-    };
-    
-    
-    if (window.mockUsers) {
-        window.mockUsers.push(newUser);
-        if (window.mockUsersByEmail) {
-            window.mockUsersByEmail[email] = newUser;
+    const form = event.target;
+    setSubmitting(form, true);
+    try {
+        // The server stores one branch and batch per user, so the first selected of each is sent.
+        // The signup form calls mentors "alumni"; the server calls them "mentor".
+        const data = await postAuthRequest('/api/auth/register', {
+            firstName,
+            lastName,
+            email,
+            password,
+            userType: userType === 'alumni' ? 'mentor' : 'student',
+            branch: selectedBranches[0],
+            batch: selectedBatches[0]
+        });
+
+        // Registration doesn't take interests, so save them on the new profile
+        if (selectedInterests.length > 0) {
+            await fetch('/api/users/profile', {
+                method: 'PUT',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'x-auth-token': data.token
+                },
+                body: JSON.stringify({ interests: selectedInterests })
+            }).catch(error => console.error('Error saving interests:', error));
         }
+
+        await completeLogin(data.token);
+    } catch (error) {
+        showAuthError(error.message === 'User already exists'
+            ? 'This email is already registered. Please log in instead.'
+            : error.message);
+        setSubmitting(form, false);
     }
-    
-    
-    sessionStorage.setItem('currentUser', JSON.stringify(newUser));
-    console.log('New user created and logged in:', newUser.firstName, newUser.lastName);
-    
-    
-    window.location.href = 'dashboard.html';
 }
 
 
 function handleOAuthLogin(provider) {
-    
-    if (window.mockUsers && window.mockUsers.length > 0) {
-        const user = window.mockUsers[0]; 
-        sessionStorage.setItem('currentUser', JSON.stringify(user));
-        console.log('OAuth login as:', user.firstName, user.lastName);
-        window.location.href = 'dashboard.html';
-    } else {
-        showAuthError('Mock user database not loaded. Please try again.');
-    }
+    const providerName = provider === 'google' ? 'Google' : 'LinkedIn';
+    showAuthError(`${providerName} sign-in isn't available yet. Please use your email and password.`);
 }
 
 
@@ -387,8 +448,9 @@ function handleLogout(event) {
     
     
     sessionStorage.removeItem('currentUser');
-    
-    
+    sessionStorage.removeItem('token');
+
+
     window.location.href = 'login.html';
 }
 
@@ -399,7 +461,7 @@ function showAuthError(message) {
     errorContainer.setAttribute('role', 'alert');
     
     errorContainer.innerHTML = `
-        <span class="block sm:inline">${message}</span>
+        <span class="block sm:inline"></span>
         <span class="absolute top-0 bottom-0 right-0 px-4 py-3">
             <svg class="fill-current h-6 w-6 text-red-500" role="button" xmlns="http:
                 <title>Close</title>
@@ -407,8 +469,10 @@ function showAuthError(message) {
             </svg>
         </span>
     `;
-    
-    
+    // Set as text, since messages can come from the server
+    errorContainer.querySelector('span').textContent = message;
+
+
     const form = document.querySelector('form');
     if (form && form.parentNode) {
         form.parentNode.insertBefore(errorContainer, form);
@@ -428,17 +492,4 @@ function showAuthError(message) {
             errorContainer.remove();
         }
     }, 5000);
-}
-
-
-function simulateSuccessfulAuth() {
-    if (window.mockUsers && window.mockUsers.length > 0) {
-        const user = window.mockUsers[0]; 
-        sessionStorage.setItem('currentUser', JSON.stringify(user));
-        console.log('Simulated login as:', user.firstName, user.lastName);
-        window.location.href = 'dashboard.html';
-    } else {
-        
-        window.location.href = 'dashboard.html';
-    }
 }

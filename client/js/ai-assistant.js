@@ -57,7 +57,9 @@ function initializeAIAssistant(user) {
     currentUser = user;
     
     
-    socket = io();
+    socket = io({
+        auth: (cb) => cb({ token: sessionStorage.getItem('token') })
+    });
     
     
     setupSocketListeners();

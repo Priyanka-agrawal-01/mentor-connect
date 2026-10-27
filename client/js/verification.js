@@ -1,6 +1,6 @@
 
 document.addEventListener('DOMContentLoaded', () => {
-    const token = localStorage.getItem('token');
+    const token = sessionStorage.getItem('token');
     if (!token) {
         window.location.href = 'login.html';
         return;
@@ -48,7 +48,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const toastIcon = document.getElementById('toast-icon');
 
     // API base URL
-    const API_BASE_URL = 'http://localhost:5000/api';
+    const API_BASE_URL = '/api';
 
     // Initialize verification status
     fetchVerificationStatus();
