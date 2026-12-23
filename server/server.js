@@ -1,5 +1,6 @@
 // MentorConnect - Main Server File
 const express = require('express');
+const dns = require('dns');
 const http = require('http');
 const cors = require('cors');
 const morgan = require('morgan');
@@ -25,6 +26,13 @@ dotenv.config();
 if (!process.env.JWT_SECRET) {
     console.error('JWT_SECRET is not set. Add it to your .env file before starting the server.');
     process.exit(1);
+}
+
+// On some Windows networks Node can't read the system's DNS servers and falls back to
+// 127.0.0.1, so mongodb+srv:// addresses fail with "querySrv ECONNREFUSED".
+// Use public DNS servers in that case.
+if (process.platform === 'win32' && dns.getServers().join() === '127.0.0.1') {
+    dns.setServers(['8.8.8.8', '1.1.1.1']);
 }
 
 // Initialize Express app
