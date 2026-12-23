@@ -224,19 +224,21 @@ function renderProfileData(user) {
         }
     }
     
-    // Contact information
-    document.getElementById('user-email').textContent = user.email;
+    // Contact information. The server only sends the email on your own profile.
+    document.getElementById('user-email').textContent = user.email || '';
+    document.getElementById('user-email-container').classList.toggle('hidden', !user.email);
+    document.getElementById('no-contact').classList.toggle('hidden', Boolean(user.email || user.linkedin || user.github));
     
     // Social links
+    document.getElementById('user-linkedin-container').classList.toggle('hidden', !user.linkedin);
     if (user.linkedin) {
-        document.getElementById('user-linkedin-container').classList.remove('hidden');
         const linkedinLink = document.getElementById('user-linkedin');
         linkedinLink.href = user.linkedin;
         linkedinLink.textContent = user.linkedin.replace('https://linkedin.com/in/', '');
     }
     
+    document.getElementById('user-github-container').classList.toggle('hidden', !user.github);
     if (user.github) {
-        document.getElementById('user-github-container').classList.remove('hidden');
         const githubLink = document.getElementById('user-github');
         githubLink.href = user.github;
         githubLink.textContent = user.github.replace('https://github.com/', '');

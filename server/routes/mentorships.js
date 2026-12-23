@@ -8,6 +8,7 @@ const Goal = require('../models/Goal');
 const Conversation = require('../models/Conversation');
 const Message = require('../models/Message');
 const { matchUserWithMentors } = require('../utils/ai-helpers');
+const { PUBLIC_PROFILE_FIELDS } = require('../utils/user-fields');
 
 // Options in the profile page's "Expected Duration" dropdown
 const MENTORSHIP_DURATIONS = ['1-3 months', '3-6 months', '6-12 months', 'Over 1 year'];
@@ -116,7 +117,7 @@ router.get('/mentors', auth, async (req, res) => {
         // Get user's mentors
         const mentors = await User.find({ 
             _id: { $in: user.mentors } 
-        }).select('-password');
+        }).select(PUBLIC_PROFILE_FIELDS);
         
         res.json({
             success: true,
@@ -155,7 +156,7 @@ router.get('/mentees', auth, async (req, res) => {
         // Get user's mentees
         const mentees = await User.find({ 
             _id: { $in: user.mentees } 
-        }).select('-password');
+        }).select(PUBLIC_PROFILE_FIELDS);
         
         res.json({
             success: true,
@@ -343,7 +344,7 @@ router.get('/recommended', auth, async (req, res) => {
             userType: 'mentor',
             isProfileComplete: true,
             _id: { $nin: user.mentors }
-        }).select('-password');
+        }).select(PUBLIC_PROFILE_FIELDS);
         
         // Use AI to match mentors with the user
         const recommendedMentors = await matchUserWithMentors(user, availableMentors);

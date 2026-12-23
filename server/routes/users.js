@@ -6,9 +6,7 @@ const mongoose = require('mongoose');
 const auth = require('../middleware/auth');
 const User = require('../models/User');
 const { matchUserWithMentors, calculateMatchScore } = require('../utils/ai-helpers');
-
-// Profile fields any logged-in user may see (no password, verification documents or connections)
-const PUBLIC_PROFILE_FIELDS = 'firstName lastName email profileImage title batch branch bio skills interests careerGoals linkedin github availableForMentorship isOnline badges communities userType';
+const { PUBLIC_PROFILE_FIELDS } = require('../utils/user-fields');
 
 // Fields the profile edit form may change, with labels for error messages
 const PROFILE_TEXT_FIELDS = {
@@ -30,13 +28,16 @@ const PROFILE_LIST_FIELDS = {
 };
 
 /**
- * Load a user's public profile with community names
- * @param {String} userId - User ID
+ * Load a user's profile with community names
+ * @param {String} userId - ID of the user to load
+ * @param {String} viewerId - ID of the logged-in user; only they see the email on their own profile
  * @returns {Object|null} - User document, or null if not found
  */
-function getPublicProfile(userId) {
+function getProfile(userId, viewerId) {
+    const isOwnProfile = userId.toString() === viewerId;
+
     return User.findById(userId)
-        .select(PUBLIC_PROFILE_FIELDS)
+        .select(isOwnProfile ? `${PUBLIC_PROFILE_FIELDS} email` : PUBLIC_PROFILE_FIELDS)
         .populate('communities', 'name');
 }
 
@@ -364,7 +365,7 @@ router.get('/:id', auth, async (req, res) => {
             });
         }
 
-        const user = await getPublicProfile(req.params.id);
+        const user = await getProfile(req.params.id, req.user.id);
 
         if (!user) {
             return res.status(404).json({
@@ -431,7 +432,7 @@ router.put('/:id', auth, async (req, res) => {
 
         res.json({
             success: true,
-            user: await getPublicProfile(user._id)
+            user: await getProfile(user._id, req.user.id)
         });
     } catch (err) {
         console.error(err.message);

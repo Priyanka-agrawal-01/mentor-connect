@@ -105,7 +105,7 @@ router.get('/:id', auth, async (req, res) => {
         const goal = await Goal.findById(req.params.id)
             .populate({
                 path: 'mentor',
-                select: 'firstName lastName profileImage email'
+                select: 'firstName lastName profileImage'
             })
             .populate({
                 path: 'user',
