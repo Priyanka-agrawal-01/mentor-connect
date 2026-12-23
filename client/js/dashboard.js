@@ -155,7 +155,7 @@ function initializeAiMatchFeature() {
     }
     
     if (aiMatchSubmit) {
-        aiMatchSubmit.addEventListener('click', function() {
+        aiMatchSubmit.addEventListener('click', async function() {
             const originalText = aiMatchSubmit.innerHTML;
             aiMatchSubmit.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i> Processing...';
             aiMatchSubmit.disabled = true;
@@ -169,10 +169,11 @@ function initializeAiMatchFeature() {
             const careerGoals = document.getElementById('career-goals').value;
             const matchPrecision = document.getElementById('match-precision').value;
             
-            setTimeout(function() {
-                const currentUser = JSON.parse(sessionStorage.getItem('currentUser') || '{}');
-                
-                generateAiMatches({
+            const currentUser = JSON.parse(sessionStorage.getItem('currentUser') || '{}');
+            
+            try {
+                // Call the AI matching function
+                const matchCount = await generateAiMatches({
                     userId: currentUser.id,
                     skillLevel,
                     learningStyle,
@@ -182,20 +183,30 @@ function initializeAiMatchFeature() {
                     matchPrecision
                 });
                 
-                aiMatchSubmit.innerHTML = originalText;
-                aiMatchSubmit.disabled = false;
-                
+                // Close modal and show the result
                 aiMatchModal.classList.add('hidden');
+                if (matchCount > 0) {
+                    showNotification(`Found ${matchCount} mentor${matchCount === 1 ? '' : 's'} for you, best matches first.`, 'success');
+                } else {
+                    showNotification('No mentors match your preferences yet.', 'info');
+                }
                 
-                showNotification('Perfect matches generated with AI! Displaying your custom recommendations.', 'success');
-                
+                // Switch to mentors tab
                 document.getElementById('mentors-tab').click();
                 
-                document.getElementById('mentors-content').scrollIntoView({ behavior: 'smooth' });
-                
-                document.querySelector('#mentors-content h2').textContent = 'AI-Matched Mentors Just for You';
-                document.querySelector('#mentors-content p').textContent = 'These mentors have been custom-matched to your preferences';
-            }, 2000); 
+                // Scroll to recommendations
+                setTimeout(() => {
+                    document.getElementById('mentors-content').scrollIntoView({ behavior: 'smooth' });
+                    document.querySelector('#mentors-content h2').textContent = 'AI-Matched Mentors Just for You';
+                    document.querySelector('#mentors-content p').textContent = 'These mentors have been custom-matched to your preferences and skills';
+                }, 300);
+            } catch (error) {
+                console.error('Error generating matches:', error);
+                showNotification(error.message || 'Error generating matches. Please try again.', 'error');
+            } finally {
+                aiMatchSubmit.innerHTML = originalText;
+                aiMatchSubmit.disabled = false;
+            }
         });
     }
 }
@@ -236,68 +247,107 @@ function preloadUserPreferences() {
     }
 }
 
-function generateAiMatches(preferences) {
-    console.log('Generating AI matches with preferences:', preferences);
-    
-    const mentorCards = document.querySelectorAll('.bg-white.rounded-xl[data-user-id]');
+// Load the server's mentor recommendations and show them as cards.
+// Returns how many mentors were shown; throws an error with a message for the user if it fails.
+async function generateAiMatches(preferences) {
     const mentorContainer = document.querySelector('#mentors-content .grid');
     
-    if (mentorContainer) {
-        mentorContainer.innerHTML = '';
-        const shuffledMentors = Array.from(mentorCards);
-        for (let i = shuffledMentors.length - 1; i > 0; i--) {
-            const j = Math.floor(Math.random() * (i + 1));
-            [shuffledMentors[i], shuffledMentors[j]] = [shuffledMentors[j], shuffledMentors[i]];
-        }
-        
-        shuffledMentors.forEach(mentor => {
-            const mentorClone = mentor.cloneNode(true);
-            
-            const skills = Array.from(mentorClone.querySelectorAll('.bg-blue-100')).map(skill => skill.textContent.trim());
-            
-            let matchPercentage = Math.floor(Math.random() * 20) + 80; 
-            
-            if (preferences.branches && preferences.branches.length > 0) {
-                skills.forEach(skill => {
-                    if (preferences.branches.includes(skill)) {
-                        matchPercentage = Math.min(99, matchPercentage + 3);
-                    }
-                });
-            }
-            
-            if (preferences.interests && preferences.interests.length > 0) {
-                const interestMap = {
-                    'web': 'Full Stack',
-                    'mobile': 'Mobile',
-                    'ml': 'Machine Learning',
-                    'cloud': 'Cloud',
-                    'data': 'Data Science',
-                    'design': 'UI/UX'
-                };
-                
-                preferences.interests.forEach(interest => {
-                    if (skills.some(skill => skill.includes(interestMap[interest]))) {
-                        matchPercentage = Math.min(99, matchPercentage + 5);
-                    }
-                });
-            }
-            
-            const matchElem = mentorClone.querySelector('.text-green-600');
-            if (matchElem) {
-                matchElem.textContent = matchPercentage + '% Match';
-            }
-            
-            const nameContainer = mentorClone.querySelector('h3').parentNode;
-            const aiBadge = document.createElement('div');
-            aiBadge.className = 'flex items-center mt-1 text-xs text-blue-600';
-            aiBadge.innerHTML = '<i class="fas fa-robot mr-1"></i> AI Matched';
-            nameContainer.appendChild(aiBadge);
-            
-            mentorContainer.appendChild(mentorClone);
-        });
-        
-        setupMessageButtons();
+    if (!mentorContainer) {
+        throw new Error('Could not find where to show your matches');
     }
+    
+    // The server returns mentors sorted by match score, highest first
+    const response = await fetch('/api/mentorships/recommended', {
+        headers: {
+            'x-auth-token': sessionStorage.getItem('token') || ''
+        }
+    }).catch(() => {
+        throw new Error('Could not reach the server. Please try again.');
+    });
+    const data = await response.json().catch(() => ({}));
+    
+    if (!response.ok || !data.success || !Array.isArray(data.recommendations)) {
+        throw new Error(data.message || 'Error generating matches. Please try again.');
+    }
+    
+    // Keep only mentors from the chosen branches, if any were chosen
+    let mentors = data.recommendations;
+    if (preferences.branches && preferences.branches.length > 0) {
+        mentors = mentors.filter(mentor => preferences.branches.includes(mentor.branch));
+    }
+    
+    if (mentors.length === 0) {
+        mentorContainer.innerHTML = '<div class="col-span-full text-center py-8"><p class="text-gray-600">No mentors match your preferences. Try choosing more branches.</p></div>';
+    } else {
+        mentorContainer.replaceChildren(...mentors.map(createMentorCard));
+    }
+    
+    return mentors.length;
+}
+
+// Build a card for a recommended mentor. Profile text is escaped because users write it themselves.
+function createMentorCard(mentor) {
+    const mentorName = `${mentor.firstName} ${mentor.lastName}`;
+    const details = [mentor.title, `${mentor.branch} ${mentor.batch}`].filter(Boolean).join(', ');
+    
+    const mentorCard = document.createElement('div');
+    mentorCard.className = 'bg-white rounded-xl shadow-sm overflow-hidden hover:shadow-md transition-shadow';
+    mentorCard.setAttribute('data-user-id', mentor._id);
+    
+    mentorCard.innerHTML = `
+        <div class="p-6">
+            <div class="flex items-center mb-4">
+                <img src="assets/mentor-1.svg" alt="Mentor" class="w-14 h-14 rounded-full mr-4">
+                <div>
+                    <h3 class="font-semibold text-lg">${escapeHtml(mentorName)}</h3>
+                    <p class="text-gray-600">${escapeHtml(details)}</p>
+                </div>
+            </div>
+            <div class="mb-4">
+                <h4 class="text-sm font-medium mb-2">Skills & Expertise</h4>
+                <div class="flex flex-wrap gap-2">
+                    ${(mentor.skills || []).slice(0, 4).map(skill => 
+                        `<span class="bg-blue-100 text-blue-800 px-2 py-1 rounded-full text-xs">${escapeHtml(skill)}</span>`
+                    ).join('') || '<span class="text-gray-500 text-xs">No skills listed yet</span>'}
+                </div>
+            </div>
+            <p class="text-gray-600 text-sm mb-4">${escapeHtml(mentor.bio || 'This mentor has not added a bio yet.')}</p>
+            <div class="flex flex-wrap gap-2 mb-4">
+                ${(mentor.interests || []).slice(0, 3).map(interest => 
+                    `<span class="bg-green-100 text-green-800 px-2 py-1 rounded-full text-xs"><i class="fas fa-leaf mr-1"></i>${escapeHtml(interest)}</span>`
+                ).join('')}
+            </div>
+            <div class="flex justify-between items-center">
+                <span class="text-green-600 text-sm font-medium">${Number(mentor.matchScore) || 0}% Match</span>
+                <div class="space-x-2">
+                    <button class="message-mentor px-3 py-1 border border-blue-600 text-blue-600 rounded-md hover:bg-blue-50">Message</button>
+                    <button class="view-mentor px-3 py-1 bg-blue-600 text-white rounded-md hover:bg-blue-700">View Profile</button>
+                </div>
+            </div>
+            <div class="flex items-center mt-3 text-xs text-blue-600">
+                <i class="fas fa-robot mr-1"></i> AI Matched
+            </div>
+        </div>
+    `;
+    
+    mentorCard.querySelector('.message-mentor').addEventListener('click', function() {
+        sessionStorage.setItem('activeChatMentorId', mentor._id);
+        sessionStorage.setItem('activeChatMentorName', mentorName);
+        window.location.href = 'chat.html';
+    });
+    
+    // Mentorship is requested from the profile page, which asks for the message, goals and duration
+    mentorCard.querySelector('.view-mentor').addEventListener('click', function() {
+        window.location.href = `profile.html?id=${encodeURIComponent(mentor._id)}`;
+    });
+    
+    return mentorCard;
+}
+
+function escapeHtml(value) {
+    const element = document.createElement('div');
+    element.textContent = value;
+    return element.innerHTML;
 }
 
 function setupMessageButtons() {
@@ -1058,7 +1108,7 @@ function showNotification(message, type = 'info') {
                 type === 'warning' ? 'fa-exclamation-triangle' : 
                 'fa-times-circle'
             } mr-3 text-xl"></i>
-            <div>${message}</div>
+            <div>${escapeHtml(message)}</div>
             <button class="ml-auto text-white hover:text-gray-200" onclick="this.parentElement.parentElement.remove()">
                 <i class="fas fa-times"></i>
             </button>

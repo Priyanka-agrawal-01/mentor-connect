@@ -92,7 +92,10 @@ function createSocketServer(server) {
         socket.on('disconnect', () => {
             console.log('Client disconnected:', socket.id);
             
-            if (currentUserId) {
+            // They are still online if another of their tabs is connected
+            const hasOtherConnection = io.sockets.adapter.rooms.has(`user:${currentUserId}`);
+
+            if (currentUserId && !hasOtherConnection) {
                 // Remove from online users
                 onlineUsers.delete(currentUserId);
                 
@@ -127,15 +130,22 @@ function createSocketServer(server) {
             socket.emit('online-users-status', statuses);
         });
 
-        // Handle sending a message
-        socket.on('send-message', async (data) => {
+        // Handle sending a message. If the client passes a callback, it gets
+        // { success, conversationId, message } or { success: false, error }.
+        socket.on('send-message', async (data, callback) => {
+            const respond = typeof callback === 'function' ? callback : () => {};
+            const fail = (error, details) => {
+                socket.emit('error', { message: error, details });
+                respond({ success: false, error });
+            };
+
             try {
                 const { conversationId, message, isNewConversation } = data;
                 const senderId = currentUserId;
 
-                if (!conversationId || !message) {
+                if (typeof conversationId !== 'string' || typeof message !== 'string' || !message.trim()) {
                     console.error('Missing required fields for sending message');
-                    socket.emit('error', { message: 'Missing required fields' });
+                    fail('Missing required fields');
                     return;
                 }
                 
@@ -149,13 +159,20 @@ function createSocketServer(server) {
                     const participantIds = conversationId.split('_');
                     
                     if (participantIds.length !== 2) {
-                        socket.emit('error', { message: 'Invalid conversation ID format' });
+                        fail('Invalid conversation ID format');
                         return;
                     }
 
                     // Users can only start conversations they are part of
                     if (!participantIds.includes(senderId)) {
-                        socket.emit('error', { message: 'Not authorized to start this conversation' });
+                        fail('Not authorized to start this conversation');
+                        return;
+                    }
+
+                    // The other participant must be a real user, and not the sender
+                    const recipientId = participantIds.find(id => id !== senderId);
+                    if (!mongoose.isObjectIdOrHexString(recipientId) || !await User.exists({ _id: recipientId })) {
+                        fail('User not found');
                         return;
                     }
 
@@ -176,13 +193,9 @@ function createSocketServer(server) {
                             unreadCounts: new Map()
                         });
                         
-                        // Set initial unread counts
+                        // Set initial unread counts (the first message is counted below)
                         participantIds.forEach(userId => {
-                            if (userId !== senderId) {
-                                conversation.unreadCounts.set(userId, 1);
-                            } else {
-                                conversation.unreadCounts.set(userId, 0);
-                            }
+                            conversation.unreadCounts.set(userId, 0);
                         });
                         
                         await conversation.save();
@@ -208,7 +221,7 @@ function createSocketServer(server) {
                     });
                     
                     if (!conversation) {
-                        socket.emit('error', { message: 'Conversation not found' });
+                        fail('Conversation not found');
                         return;
                     }
                 }
@@ -240,21 +253,22 @@ function createSocketServer(server) {
                 // Populate sender info for the message
                 await newMessage.populate('sender', 'firstName lastName profileImage');
                 
-                // Send the message to all participants
+                const messageData = {
+                    _id: newMessage._id,
+                    content: newMessage.content,
+                    sender: newMessage.sender,
+                    timestamp: newMessage.timestamp
+                };
+                
+                // Send the message to all participants, on every tab they have open
                 conversation.participants.forEach(participantId => {
-                    const userSocketId = onlineUsers.get(participantId.toString());
-                    if (userSocketId) {
-                        io.to(`user:${participantId}`).emit('new-message', {
-                            conversationId: conversation._id,
-                            message: {
-                                _id: newMessage._id,
-                                content: newMessage.content,
-                                sender: newMessage.sender,
-                                timestamp: newMessage.timestamp,
-                                isRead: participantId.toString() === senderId
-                            }
-                        });
-                    }
+                    io.to(`user:${participantId}`).emit('new-message', {
+                        conversationId: conversation._id,
+                        message: {
+                            ...messageData,
+                            isRead: participantId.toString() === senderId
+                        }
+                    });
                 });
                 
                 // Send confirmation to sender
@@ -263,11 +277,12 @@ function createSocketServer(server) {
                     messageId: newMessage._id,
                     timestamp: newMessage.timestamp
                 });
+                respond({ success: true, conversationId: conversation._id, message: messageData });
                 
                 console.log(`Message sent successfully to conversation ${conversation._id}`);
             } catch (error) {
                 console.error('Error sending message:', error);
-                socket.emit('error', { message: 'Error sending message', details: error.message });
+                fail('Error sending message', error.message);
             }
         });
 

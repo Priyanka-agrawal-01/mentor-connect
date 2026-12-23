@@ -131,8 +131,9 @@ class SocketClient {
         };
     }
     
-    // Send a message to a conversation
-    sendMessage(conversationId, senderId, message) {
+    // Send a message to a conversation. Use the ID "userId1_userId2" to start a new one.
+    // onResult (optional) gets { success, conversationId, message } or { success: false, error }.
+    sendMessage(conversationId, senderId, message, onResult) {
         if (!this.connected || !this.socket) {
             console.error('Cannot send message: Socket not connected');
             this.queueMessage('send-message', { conversationId, senderId, message });
@@ -141,11 +142,15 @@ class SocketClient {
         
         console.log(`Sending message to conversation ${conversationId}`);
         
-        this.socket.emit('send-message', {
+        this.socket.timeout(10000).emit('send-message', {
             conversationId,
             senderId,
             message,
-            isNewConversation: !conversationId.includes('_')
+            isNewConversation: conversationId.includes('_')
+        }, (timedOut, result) => {
+            if (onResult) {
+                onResult(timedOut ? { success: false, error: 'The server did not respond' } : result);
+            }
         });
         
         return true;
@@ -214,6 +219,17 @@ class SocketClient {
             limit,
             before
         });
+        
+        return true;
+    }
+    
+    // Ask whether these users are online; the answer arrives as an 'online-users-status' event
+    getUserStatuses(userIds) {
+        if (!this.connected || !this.socket) {
+            return false;
+        }
+        
+        this.socket.emit('get-online-users', { userIds });
         
         return true;
     }
