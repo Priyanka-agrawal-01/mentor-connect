@@ -27,30 +27,6 @@ document.addEventListener('DOMContentLoaded', function() {
     const linkedinLoginBtn = document.getElementById('linkedin-login');
     const googleSignupBtn = document.getElementById('google-signup');
     const linkedinSignupBtn = document.getElementById('linkedin-signup');
-    const verificationDocInput = document.getElementById('verification-document');
-    const fileUploadName = document.getElementById('file-upload-name');
-    
-    
-    if (verificationDocInput && fileUploadName) {
-        verificationDocInput.addEventListener('change', function() {
-            if (this.files && this.files[0]) {
-                const fileName = this.files[0].name;
-                const fileSize = (this.files[0].size / 1024 / 1024).toFixed(2); 
-                fileUploadName.textContent = `Selected: ${fileName} (${fileSize} MB)`;
-                fileUploadName.classList.add('text-green-600');
-                
-                
-                if (this.files[0].size > 5 * 1024 * 1024) { 
-                    fileUploadName.textContent = `File too large: ${fileName} (${fileSize} MB). Maximum size is 5MB.`;
-                    fileUploadName.classList.remove('text-green-600');
-                    fileUploadName.classList.add('text-red-600');
-                    this.value = ''; 
-                }
-            } else {
-                fileUploadName.textContent = '';
-            }
-        });
-    }
     
     
     if (loginTab && signupTab) {
@@ -71,6 +47,7 @@ document.addEventListener('DOMContentLoaded', function() {
         }
         
         if (signupForm) {
+            fillBatchYears();
             signupForm.addEventListener('submit', handleSignup);
         }
         
@@ -255,6 +232,16 @@ function showSignupForm() {
 }
 
 
+// Offer every batch from first-year students (up to five years from graduating) to older alumni
+function fillBatchYears() {
+    const batchSelect = document.getElementById('signup-batch');
+    const thisYear = new Date().getFullYear();
+    for (let year = thisYear + 5; year >= thisYear - 50; year--) {
+        batchSelect.add(new Option(year, year));
+    }
+}
+
+
 // Disable a form's submit button while its request is in flight
 function setSubmitting(form, isSubmitting) {
     const submitButton = form.querySelector('button[type="submit"]');
@@ -302,7 +289,6 @@ async function handleSignup(event) {
     const passwordInput = document.getElementById('signup-password');
     const confirmPasswordInput = document.getElementById('confirm-password');
     const userTypeInputs = document.getElementsByName('user-type');
-    const verificationDocInput = document.getElementById('verification-document');
     
     if (!firstNameInput || !lastNameInput || !emailInput || !passwordInput || !confirmPasswordInput) return;
     
@@ -322,13 +308,7 @@ async function handleSignup(event) {
     }
     
     
-    const batchInputs = document.getElementsByName('batch');
-    const selectedBatches = [];
-    for (const input of batchInputs) {
-        if (input.checked) {
-            selectedBatches.push(input.value);
-        }
-    }
+    const batch = document.getElementById('signup-batch').value;
     
     
     const interestInputs = document.getElementsByName('interest');
@@ -338,9 +318,6 @@ async function handleSignup(event) {
             selectedInterests.push(input.value);
         }
     }
-    
-    
-    const verificationDoc = verificationDocInput ? verificationDocInput.files[0] : null;
     
     
     let userType = 'student'; 
@@ -372,26 +349,15 @@ async function handleSignup(event) {
         return;
     }
     
-    if (selectedBatches.length === 0) {
-        showAuthError('Please select at least one batch year.');
+    if (!batch) {
+        showAuthError('Please select your batch.');
         return;
     }
-    
-    if (!verificationDoc) {
-        showAuthError('Please upload a verification document.');
-        return;
-    }
-    
-    if (verificationDoc.size > 5 * 1024 * 1024) {
-        showAuthError('Verification document too large. Maximum size is 5MB.');
-        return;
-    }
-    
     
     const form = event.target;
     setSubmitting(form, true);
     try {
-        // The server stores one branch and batch per user, so the first selected of each is sent.
+        // The server stores one branch per user, so the first one selected is sent.
         // The signup form calls mentors "alumni"; the server calls them "mentor".
         const data = await postAuthRequest('/api/auth/register', {
             firstName,
@@ -400,7 +366,7 @@ async function handleSignup(event) {
             password,
             userType: userType === 'alumni' ? 'mentor' : 'student',
             branch: selectedBranches[0],
-            batch: selectedBatches[0]
+            batch
         });
 
         // Registration doesn't take interests, so save them on the new profile
@@ -476,6 +442,8 @@ function showAuthError(message) {
     const form = document.querySelector('form');
     if (form && form.parentNode) {
         form.parentNode.insertBefore(errorContainer, form);
+        // The signup form is long, so the message can be off screen from its button
+        errorContainer.scrollIntoView({ block: 'nearest' });
     }
     
     
