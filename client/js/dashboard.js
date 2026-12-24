@@ -42,6 +42,8 @@ function initializeDashboard() {
     
     initializeUserData(currentUser);
     
+    loadProfileCompletion(currentUser);
+    
     initializeProfileDropdown();
     
     initializeMobileMenu();
@@ -52,7 +54,7 @@ function initializeDashboard() {
     
     setupLogoutFunctionality();
     
-    initializeAiMatchFeature();
+    initializeAiMatchFeature(currentUser);
     
     // Initialize mentor exam button
     const mentorExamBtn = document.querySelector('a[href="mentor-exam.html"]');
@@ -90,7 +92,7 @@ function initializeDashboard() {
     });
 }
 
-function initializeAiMatchFeature() {
+function initializeAiMatchFeature(currentUser) {
     const aiMatchButton = document.getElementById('find-ai-match-btn');
     const aiMatchModal = document.getElementById('ai-match-modal');
     const aiMatchClose = document.getElementById('ai-match-close');
@@ -99,6 +101,8 @@ function initializeAiMatchFeature() {
     const aiMatchForm = document.getElementById('ai-match-form');
     
     if (aiMatchButton) {
+        // Mentors are never matched with mentors
+        aiMatchButton.classList.toggle('hidden', currentUser.userType === 'mentor');
         aiMatchButton.addEventListener('click', function() {
             aiMatchModal.classList.remove('hidden');
             preloadUserPreferences();
@@ -122,9 +126,6 @@ function initializeAiMatchFeature() {
             aiMatchForm.reset();
             
             document.getElementById('ai-branches').selectedIndex = -1;
-            document.getElementById('ai-interests').selectedIndex = -1;
-            
-            document.getElementById('match-precision').value = 2;
         });
     }
     
@@ -134,28 +135,10 @@ function initializeAiMatchFeature() {
             aiMatchSubmit.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i> Processing...';
             aiMatchSubmit.disabled = true;
             
-            const skillLevel = document.querySelector('input[name="skill-level"]:checked').value;
-            const learningStyle = document.querySelector('input[name="learning-style"]:checked').value;
-            
             const branches = Array.from(document.getElementById('ai-branches').selectedOptions).map(option => option.value);
-            const interests = Array.from(document.getElementById('ai-interests').selectedOptions).map(option => option.value);
-            
-            const careerGoals = document.getElementById('career-goals').value;
-            const matchPrecision = document.getElementById('match-precision').value;
-            
-            const currentUser = JSON.parse(sessionStorage.getItem('currentUser') || '{}');
             
             try {
-                // Call the AI matching function
-                const matchCount = await generateAiMatches({
-                    userId: currentUser.id,
-                    skillLevel,
-                    learningStyle,
-                    branches,
-                    interests,
-                    careerGoals,
-                    matchPrecision
-                });
+                const matchCount = await generateAiMatches({ branches });
                 
                 // Close modal and show the result
                 aiMatchModal.classList.add('hidden');
@@ -171,8 +154,6 @@ function initializeAiMatchFeature() {
                 // Scroll to recommendations
                 setTimeout(() => {
                     document.getElementById('mentors-content').scrollIntoView({ behavior: 'smooth' });
-                    document.querySelector('#mentors-content h2').textContent = 'AI-Matched Mentors Just for You';
-                    document.querySelector('#mentors-content p').textContent = 'These mentors have been custom-matched to your preferences and skills';
                 }, 300);
             } catch (error) {
                 console.error('Error generating matches:', error);
@@ -194,28 +175,6 @@ function preloadUserPreferences() {
         Array.from(branchSelect.options).forEach(option => {
             if (currentUser.branches.includes(option.value)) {
                 option.selected = true;
-            }
-        });
-    }
-    
-    if (currentUser.interests && currentUser.interests.length > 0) {
-        const interestsSelect = document.getElementById('ai-interests');
-        
-        Array.from(interestsSelect.options).forEach(option => {
-            const interestMap = {
-                'Web Development': 'web',
-                'Mobile Apps': 'mobile',
-                'Machine Learning': 'ml',
-                'Cloud Computing': 'cloud',
-                'Data Science': 'data',
-                'UI/UX Design': 'design'
-            };
-            
-            for (const interest of currentUser.interests) {
-                if (interestMap[interest] === option.value) {
-                    option.selected = true;
-                    break;
-                }
             }
         });
     }
@@ -266,9 +225,9 @@ async function generateAiMatches(preferences) {
     }
     
     if (data.recommendations.length === 0) {
-        mentorContainer.innerHTML = '<p class="col-span-full text-center py-8 text-gray-600">No new mentors to recommend yet. Mentors appear here once they have completed their profiles.</p>';
+        mentorContainer.innerHTML = '<p class="col-span-full text-center py-8 text-leaf-600">No new mentors to recommend yet. Mentors appear here once they have completed their profiles.</p>';
     } else if (mentors.length === 0) {
-        mentorContainer.innerHTML = '<p class="col-span-full text-center py-8 text-gray-600">No mentors match your preferences. Try choosing more branches.</p>';
+        mentorContainer.innerHTML = '<p class="col-span-full text-center py-8 text-leaf-600">No mentors match your preferences. Try choosing more branches.</p>';
     } else {
         mentorContainer.replaceChildren(...mentors.map(createMentorCard));
     }
@@ -276,47 +235,54 @@ async function generateAiMatches(preferences) {
     return mentors.length;
 }
 
+// The branches that have their own tile colour in styles.css
+const BRANCHES_WITH_COLOURS = ['CSE', 'ECE', 'AIML', 'IT', 'MECH', 'CIVIL'];
+
+// Build a yearbook tile: the person's batch year on the colour of their branch
+function batchTile(person, { small = false } = {}) {
+    // escapeHtml doesn't escape quotes, so only known branches may go inside the attribute
+    const colour = BRANCHES_WITH_COLOURS.includes(person.branch) ? person.branch : '';
+    
+    return `
+        <div class="batch-tile flex-shrink-0 break-words ${small ? 'rounded-xl px-3 py-2 mr-4 text-center' : 'px-5 pt-5 pb-3'}" data-branch="${colour}">
+            <p class="font-display font-semibold leading-none ${small ? 'text-xl' : 'text-5xl'}">${escapeHtml(person.batch)}</p>
+            <p class="font-medium ${small ? 'text-xs mt-1' : 'mt-2'}">${escapeHtml(person.branch)}</p>
+        </div>
+    `;
+}
+
 // Build a card for a recommended mentor. Profile text is escaped because users write it themselves.
 function createMentorCard(mentor) {
     const mentorName = `${mentor.firstName} ${mentor.lastName}`;
-    const details = [mentor.title, `${mentor.branch} ${mentor.batch}`].filter(Boolean).join(', ');
+    const matchScore = Number(mentor.matchScore) || 0;
     
     const mentorCard = document.createElement('div');
-    mentorCard.className = 'bg-white rounded-xl shadow-sm overflow-hidden hover:shadow-md transition-shadow';
+    mentorCard.className = 'bg-white rounded-2xl overflow-hidden flex flex-col';
     mentorCard.setAttribute('data-user-id', mentor._id);
     
     mentorCard.innerHTML = `
-        <div class="p-6">
-            <div class="flex items-center mb-4">
-                <img src="assets/mentor-1.svg" alt="Mentor" class="w-14 h-14 rounded-full mr-4">
-                <div>
-                    <h3 class="font-semibold text-lg">${escapeHtml(mentorName)}</h3>
-                    <p class="text-gray-600">${escapeHtml(details)}</p>
-                </div>
-            </div>
-            <div class="mb-4">
-                <h4 class="text-sm font-medium mb-2">Skills & Expertise</h4>
-                <div class="flex flex-wrap gap-2">
-                    ${(mentor.skills || []).slice(0, 4).map(skill => 
-                        `<span class="bg-blue-100 text-blue-800 px-2 py-1 rounded-full text-xs">${escapeHtml(skill)}</span>`
-                    ).join('') || '<span class="text-gray-500 text-xs">No skills listed yet</span>'}
-                </div>
-            </div>
-            <p class="text-gray-600 text-sm mb-4">${escapeHtml(mentor.bio || 'This mentor has not added a bio yet.')}</p>
-            <div class="flex flex-wrap gap-2 mb-4">
+        ${batchTile(mentor)}
+        <div class="p-5 flex flex-col flex-1 break-words">
+            <h3 class="font-semibold text-lg">${escapeHtml(mentorName)}</h3>
+            ${mentor.title ? `<p class="text-leaf-600">${escapeHtml(mentor.title)}</p>` : ''}
+            <p class="text-leaf-600 text-sm mt-2 mb-4">${escapeHtml(mentor.bio || 'This mentor has not added a bio yet.')}</p>
+            <div class="flex flex-wrap gap-2 mb-5">
+                ${(mentor.skills || []).slice(0, 4).map(skill => 
+                    `<span class="bg-leaf-100 text-leaf-900 px-3 py-1 rounded-full text-xs font-medium">${escapeHtml(skill)}</span>`
+                ).join('') || '<span class="text-leaf-600 text-xs">No skills listed yet</span>'}
                 ${(mentor.interests || []).slice(0, 3).map(interest => 
-                    `<span class="bg-green-100 text-green-800 px-2 py-1 rounded-full text-xs"><i class="fas fa-leaf mr-1"></i>${escapeHtml(interest)}</span>`
+                    `<span class="border border-leaf-200 text-leaf-900 px-3 py-1 rounded-full text-xs">${escapeHtml(interest)}</span>`
                 ).join('')}
             </div>
-            <div class="flex justify-between items-center">
-                <span class="text-green-600 text-sm font-medium">${Number(mentor.matchScore) || 0}% Match</span>
-                <div class="space-x-2">
-                    <button class="message-mentor px-3 py-1 border border-blue-600 text-blue-600 rounded-md hover:bg-blue-50">Message</button>
-                    <button class="view-mentor px-3 py-1 bg-blue-600 text-white rounded-md hover:bg-blue-700">View Profile</button>
+            <div class="mt-auto">
+                <p class="match-score font-medium mb-1">${matchScore}% match</p>
+                <div class="bg-leaf-100 rounded-full h-2 overflow-hidden mb-5">
+                    <div class="bg-sun-500 h-2 rounded-full" style="width: ${matchScore}%"></div>
                 </div>
-            </div>
-            <div class="flex items-center mt-3 text-xs text-blue-600">
-                <i class="fas fa-robot mr-1"></i> AI Matched
+                <div class="flex flex-wrap gap-2">
+                    <button class="view-mentor px-4 py-2 bg-leaf-900 text-white rounded-full hover:bg-leaf-800">View Profile</button>
+                    <button class="message-mentor px-4 py-2 border border-leaf-900 text-leaf-900 rounded-full hover:bg-leaf-50">Message</button>
+                </div>
             </div>
         </div>
     `;
@@ -400,12 +366,12 @@ function initializeTabs() {
             
             tabButtons.forEach(btn => {
                 if (!btn) return;
-                btn.classList.remove('border-blue-500', 'text-blue-600');
-                btn.classList.add('border-transparent', 'text-gray-500');
+                btn.classList.remove('border-leaf-900', 'text-leaf-900');
+                btn.classList.add('border-transparent', 'text-leaf-600');
             });
             
-            button.classList.remove('border-transparent', 'text-gray-500');
-            button.classList.add('border-blue-500', 'text-blue-600');
+            button.classList.remove('border-transparent', 'text-leaf-600');
+            button.classList.add('border-leaf-900', 'text-leaf-900');
             
             
             tabContents.forEach((content, i) => {
@@ -446,6 +412,39 @@ function initializeUserData(user) {
             img.src = user.profileImage;
         });
     }
+}
+
+
+// Show how much of the profile is filled in, and what is still missing.
+// Uses the same parts as isProfileComplete on the server, so 100% means the server counts it as complete too.
+async function loadProfileCompletion(currentUser) {
+    let user = currentUser;
+    try {
+        // The saved user can be out of date if the profile was edited in another tab
+        ({ user } = await callApi(`/api/users/${currentUser.id}`));
+    } catch (error) {
+        console.error('Error loading profile completion:', error);
+    }
+    
+    const isFilled = list => Boolean(list && list.length > 0);
+    const parts = {
+        name: Boolean(user.firstName && user.lastName),
+        bio: Boolean(user.bio),
+        skills: isFilled(user.skills),
+        interests: isFilled(user.interests),
+        'career goals': isFilled(user.careerGoals)
+    };
+    const missing = Object.keys(parts).filter(part => !parts[part]);
+    const total = Object.keys(parts).length;
+    const percent = Math.round((total - missing.length) / total * 100);
+    
+    const bar = document.getElementById('completion-bar');
+    bar.style.width = `${percent}%`;
+    bar.parentElement.setAttribute('aria-valuenow', percent);
+    document.getElementById('completion-label').textContent = `Profile completion: ${percent}%`;
+    document.getElementById('completion-hint').textContent = missing.length > 0
+        ? `Still to add: ${missing.join(', ')}.`
+        : 'Your profile is complete.';
 }
 
 
@@ -555,13 +554,13 @@ function renderActiveUsers() {
             </div>
             <div class="ml-3 min-w-0 break-words">
                 <p class="text-sm font-medium">${escapeHtml(`${person.firstName} ${person.lastName}`)}</p>
-                <p class="text-xs text-gray-500">${person.userType === 'mentor' ? 'Mentor' : 'Student'}</p>
+                <p class="text-xs text-leaf-600">${person.userType === 'mentor' ? 'Mentor' : 'Student'}</p>
             </div>
-            <a href="chat.html?userId=${encodeURIComponent(person._id)}" aria-label="Message" class="ml-auto pl-2 text-blue-600 hover:text-blue-800">
+            <a href="chat.html?userId=${encodeURIComponent(person._id)}" aria-label="Message" class="ml-auto pl-2 text-leaf-900 hover:text-leaf-800">
                 <i class="fas fa-comment-dots"></i>
             </a>
         </div>
-    `).join('') || '<p class="text-gray-500 text-sm">None of your connections are online</p>';
+    `).join('') || '<p class="text-leaf-600 text-sm">None of your connections are online</p>';
 }
 
 
@@ -587,29 +586,28 @@ async function loadMentorshipRequests(currentUser) {
 function createRequestCard(request, currentUser) {
     const student = request.student;
     const studentName = `${student.firstName} ${student.lastName}`;
-    const details = [student.title, `${student.branch} ${student.batch}`].filter(Boolean).join(', ');
     
     const card = document.createElement('div');
-    card.className = 'bg-white rounded-xl shadow-sm p-6';
+    card.className = 'bg-white rounded-2xl p-6';
     card.setAttribute('data-request-id', request._id);
     
     card.innerHTML = `
         <div class="flex items-center mb-4">
-            <img src="assets/profile-placeholder.svg" alt="" class="w-12 h-12 rounded-full mr-4 flex-shrink-0">
+            ${batchTile(student, { small: true })}
             <div class="min-w-0 break-words">
                 <h3 class="font-semibold text-lg">${escapeHtml(studentName)}</h3>
-                <p class="text-gray-600 text-sm">${escapeHtml(details)}</p>
+                ${student.title ? `<p class="text-leaf-600 text-sm">${escapeHtml(student.title)}</p>` : ''}
             </div>
-            <span class="ml-auto pl-4 text-gray-500 text-sm">${new Date(request.createdAt).toLocaleDateString()}</span>
+            <span class="ml-auto pl-4 text-leaf-600 text-sm">${new Date(request.createdAt).toLocaleDateString()}</span>
         </div>
-        <p class="text-gray-700 mb-3 whitespace-pre-line break-words">${escapeHtml(request.message)}</p>
-        <p class="text-gray-600 text-sm mb-1 whitespace-pre-line break-words"><span class="font-medium">Goals:</span> ${escapeHtml(request.goals)}</p>
-        <p class="text-gray-600 text-sm mb-4"><span class="font-medium">Expected duration:</span> ${escapeHtml(request.duration)}</p>
+        <p class="text-leaf-950 mb-3 whitespace-pre-line break-words">${escapeHtml(request.message)}</p>
+        <p class="text-leaf-600 text-sm mb-1 whitespace-pre-line break-words"><span class="font-medium">Goals:</span> ${escapeHtml(request.goals)}</p>
+        <p class="text-leaf-600 text-sm mb-4"><span class="font-medium">Expected duration:</span> ${escapeHtml(request.duration)}</p>
         <div class="flex flex-wrap gap-2">
-            <button class="accept-request px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 disabled:opacity-50">Accept</button>
-            <button class="decline-request px-4 py-2 bg-gray-200 text-gray-800 rounded-md hover:bg-gray-300 disabled:opacity-50">Decline</button>
-            <a href="chat.html?userId=${encodeURIComponent(student._id)}" class="px-4 py-2 border border-blue-600 text-blue-600 rounded-md hover:bg-blue-50">Message</a>
-            <a href="profile.html?id=${encodeURIComponent(student._id)}" class="px-4 py-2 text-blue-600 hover:underline">View Profile</a>
+            <button class="accept-request px-4 py-2 bg-leaf-900 text-white rounded-full hover:bg-leaf-800 disabled:opacity-50">Accept</button>
+            <button class="decline-request px-4 py-2 bg-leaf-100 text-leaf-950 rounded-full hover:bg-leaf-200 disabled:opacity-50">Decline</button>
+            <a href="chat.html?userId=${encodeURIComponent(student._id)}" class="px-4 py-2 border border-leaf-900 text-leaf-900 rounded-full hover:bg-leaf-50">Message</a>
+            <a href="profile.html?id=${encodeURIComponent(student._id)}" class="px-4 py-2 text-leaf-900 hover:underline">View Profile</a>
         </div>
     `;
     
@@ -726,13 +724,13 @@ async function loadMentees() {
         setConnections(mentees);
         
         if (mentees.length === 0) {
-            menteeContainer.innerHTML = '<p class="col-span-full text-center py-8 text-gray-600">No mentees yet. Students appear here once you accept their request.</p>';
+            menteeContainer.innerHTML = '<p class="col-span-full text-center py-8 text-leaf-600">No mentees yet. Students appear here once you accept their request.</p>';
         } else {
             menteeContainer.replaceChildren(...mentees.map(createMenteeCard));
         }
     } catch (error) {
         console.error('Error loading mentees:', error);
-        menteeContainer.innerHTML = `<p class="col-span-full text-center py-8 text-gray-600">Could not load your mentees. ${escapeHtml(error.message)}</p>`;
+        menteeContainer.innerHTML = `<p class="col-span-full text-center py-8 text-leaf-600">Could not load your mentees. ${escapeHtml(error.message)}</p>`;
     }
 }
 
@@ -740,21 +738,19 @@ async function loadMentees() {
 // Build a card for one of a mentor's students. Profile text is escaped because users write it themselves.
 function createMenteeCard(mentee) {
     const card = document.createElement('div');
-    card.className = 'bg-white rounded-xl shadow-sm p-6 hover:shadow-md transition-shadow';
+    card.className = 'bg-white rounded-2xl overflow-hidden flex flex-col';
     card.setAttribute('data-user-id', mentee._id);
     
     card.innerHTML = `
-        <div class="flex items-center mb-4">
-            <img src="assets/profile-placeholder.svg" alt="" class="w-14 h-14 rounded-full mr-4 flex-shrink-0">
-            <div class="min-w-0 break-words">
-                <h3 class="font-semibold text-lg">${escapeHtml(`${mentee.firstName} ${mentee.lastName}`)}</h3>
-                <p class="text-gray-600">${escapeHtml([mentee.title, `${mentee.branch} ${mentee.batch}`].filter(Boolean).join(', '))}</p>
+        ${batchTile(mentee)}
+        <div class="p-5 flex flex-col flex-1 break-words">
+            <h3 class="font-semibold text-lg">${escapeHtml(`${mentee.firstName} ${mentee.lastName}`)}</h3>
+            ${mentee.title ? `<p class="text-leaf-600">${escapeHtml(mentee.title)}</p>` : ''}
+            <p class="text-leaf-600 text-sm mt-2 mb-5">${escapeHtml(mentee.bio || 'This student has not added a bio yet.')}</p>
+            <div class="mt-auto flex flex-wrap gap-2">
+                <a href="profile.html?id=${encodeURIComponent(mentee._id)}" class="px-4 py-2 bg-leaf-900 text-white rounded-full hover:bg-leaf-800">View Profile</a>
+                <a href="chat.html?userId=${encodeURIComponent(mentee._id)}" class="px-4 py-2 border border-leaf-900 text-leaf-900 rounded-full hover:bg-leaf-50">Message</a>
             </div>
-        </div>
-        <p class="text-gray-600 text-sm mb-4 break-words">${escapeHtml(mentee.bio || 'This student has not added a bio yet.')}</p>
-        <div class="flex justify-end space-x-2">
-            <a href="chat.html?userId=${encodeURIComponent(mentee._id)}" class="px-3 py-1 border border-blue-600 text-blue-600 rounded-md hover:bg-blue-50">Message</a>
-            <a href="profile.html?id=${encodeURIComponent(mentee._id)}" class="px-3 py-1 bg-blue-600 text-white rounded-md hover:bg-blue-700">View Profile</a>
         </div>
     `;
     
@@ -775,7 +771,7 @@ async function fetchMentorRecommendations(user) {
     } catch (error) {
         console.error('Error loading recommended mentors:', error);
         document.querySelector('#mentors-content .grid').innerHTML =
-            `<p class="col-span-full text-center py-8 text-gray-600">Could not load your recommended mentors. ${escapeHtml(error.message)}</p>`;
+            `<p class="col-span-full text-center py-8 text-leaf-600">Could not load your recommended mentors. ${escapeHtml(error.message)}</p>`;
     }
 }
 
@@ -811,16 +807,16 @@ function fetchUserBadges(user) {
                     
                     if (index < 3 && user.rating >= 4.0) {
                         badge.classList.remove('opacity-50');
-                        const iconContainer = badge.querySelector('.bg-gray-100');
+                        const iconContainer = badge.querySelector('.bg-leaf-100');
                         if (iconContainer) {
-                            iconContainer.classList.remove('bg-gray-100');
-                            iconContainer.classList.add('bg-blue-100');
+                            iconContainer.classList.remove('bg-leaf-100');
+                            iconContainer.classList.add('bg-leaf-200');
                         }
                         
-                        const icon = badge.querySelector('.text-gray-400');
+                        const icon = badge.querySelector('.text-leaf-400');
                         if (icon) {
-                            icon.classList.remove('text-gray-400');
-                            icon.classList.add('text-blue-600');
+                            icon.classList.remove('text-leaf-400');
+                            icon.classList.add('text-leaf-900');
                         }
                     }
                 });
@@ -837,16 +833,16 @@ function fetchUserGoals(user) {
     
     const goalsContent = document.getElementById('goals-content');
     if (goalsContent && user.userType === 'mentor') {
-        const goalElements = goalsContent.querySelectorAll('.bg-white.rounded-lg');
+        const goalElements = goalsContent.querySelectorAll('.bg-white.rounded-2xl');
         
         if (goalElements.length >= 2) {
             
             const firstGoal = goalElements[0];
             if (firstGoal) {
                 const title = firstGoal.querySelector('h3');
-                const description = firstGoal.querySelector('p.text-gray-600.text-sm');
-                const status = firstGoal.querySelector('.bg-yellow-100');
-                const progress = firstGoal.querySelector('.bg-blue-600');
+                const description = firstGoal.querySelector('p.text-leaf-600.text-sm');
+                const status = firstGoal.querySelector('.bg-sun-200');
+                const progress = firstGoal.querySelector('.bg-sun-500');
                 const progressText = firstGoal.querySelector('span.font-semibold');
                 
                 if (title) title.textContent = 'Help 5 students with interview prep';
@@ -859,7 +855,7 @@ function fetchUserGoals(user) {
             const secondGoal = goalElements[1];
             if (secondGoal) {
                 const title = secondGoal.querySelector('h3');
-                const description = secondGoal.querySelector('p.text-gray-600.text-sm');
+                const description = secondGoal.querySelector('p.text-leaf-600.text-sm');
                 
                 if (title) title.textContent = 'Create learning resources';
                 if (description) description.textContent = 'Develop tutorials and guides for students in your area of expertise';
@@ -886,10 +882,10 @@ function fetchRelevantCommunities(user) {
 
 function showNotification(message, type = 'info') {
     const notification = document.createElement('div');
-    notification.className = `fixed bottom-4 right-4 p-4 rounded-lg shadow-lg max-w-md z-50 ${
-        type === 'info' ? 'bg-blue-600 text-white' : 
-        type === 'success' ? 'bg-green-600 text-white' : 
-        type === 'warning' ? 'bg-yellow-600 text-white' : 
+    notification.className = `fixed bottom-4 right-4 p-4 rounded-2xl shadow-lg max-w-md z-50 ${
+        type === 'info' ? 'bg-leaf-950 text-white' : 
+        type === 'success' ? 'bg-leaf-800 text-white' : 
+        type === 'warning' ? 'bg-sun-900 text-white' : 
         'bg-red-600 text-white'
     }`;
     
@@ -902,7 +898,7 @@ function showNotification(message, type = 'info') {
                 'fa-times-circle'
             } mr-3 text-xl"></i>
             <div>${escapeHtml(message)}</div>
-            <button class="ml-auto text-white hover:text-gray-200" onclick="this.parentElement.parentElement.remove()">
+            <button class="ml-auto pl-4 text-white hover:text-sun-400" aria-label="Close" onclick="this.parentElement.parentElement.remove()">
                 <i class="fas fa-times"></i>
             </button>
         </div>

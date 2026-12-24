@@ -173,7 +173,7 @@ function renderPeople(users, paging) {
 
 function showResultsMessage(text) {
     const message = document.createElement('p');
-    message.className = 'col-span-full text-center py-10 text-gray-600';
+    message.className = 'col-span-full text-center py-10 text-leaf-600';
     message.textContent = text;
     searchResults.replaceChildren(message);
     resultsCount.textContent = '';
@@ -196,12 +196,14 @@ function createPersonCard(person) {
 
     find('name').textContent = `${person.firstName} ${person.lastName}`;
     find('title').textContent = [isMentor ? 'Mentor' : 'Student', person.title].filter(Boolean).join(' · ');
-    find('batch').textContent = `${person.branch}, Batch of ${person.batch}`;
+    find('batch').textContent = person.batch;
+    find('branch').textContent = person.branch;
+    find('tile').dataset.branch = person.branch;
     find('available').classList.toggle('hidden', !(isMentor && person.availableForMentorship));
 
     find('skills').append(...(person.skills || []).slice(0, 4).map(skill => {
         const tag = document.createElement('span');
-        tag.className = 'px-2 py-1 bg-blue-100 text-blue-800 rounded-full text-xs break-words max-w-full';
+        tag.className = 'px-3 py-1 bg-leaf-100 text-leaf-900 rounded-full text-xs font-medium break-words max-w-full';
         tag.textContent = skill;
         return tag;
     }));
@@ -228,9 +230,9 @@ function renderPagination({ page, pages }) {
     const buttons = [];
     for (let number = firstButton; number <= lastButton; number++) {
         const button = document.createElement('button');
-        button.className = `px-3 py-2 border border-gray-300 ${number === page
-            ? 'bg-indigo-50 text-indigo-600'
-            : 'bg-white text-gray-500 hover:bg-gray-50'}`;
+        button.className = `px-4 py-2 rounded-full ${number === page
+            ? 'bg-leaf-900 text-white'
+            : 'bg-white hover:bg-leaf-100'}`;
         button.textContent = number;
         if (number === page) button.setAttribute('aria-current', 'page');
         button.addEventListener('click', () => loadPeople(number));

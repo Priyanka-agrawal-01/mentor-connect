@@ -204,11 +204,11 @@ function showLoginForm() {
     const loginForm = document.getElementById('login-form');
     const signupForm = document.getElementById('signup-form');
     
-    loginTab.classList.add('border-blue-600', 'text-blue-600');
-    loginTab.classList.remove('border-transparent', 'text-gray-400');
+    loginTab.classList.add('border-leaf-900', 'text-leaf-900');
+    loginTab.classList.remove('border-transparent', 'text-leaf-600');
     
-    signupTab.classList.remove('border-blue-600', 'text-blue-600');
-    signupTab.classList.add('border-transparent', 'text-gray-400');
+    signupTab.classList.remove('border-leaf-900', 'text-leaf-900');
+    signupTab.classList.add('border-transparent', 'text-leaf-600');
     
     loginForm.classList.remove('hidden');
     signupForm.classList.add('hidden');
@@ -221,11 +221,11 @@ function showSignupForm() {
     const loginForm = document.getElementById('login-form');
     const signupForm = document.getElementById('signup-form');
     
-    signupTab.classList.add('border-blue-600', 'text-blue-600');
-    signupTab.classList.remove('border-transparent', 'text-gray-400');
+    signupTab.classList.add('border-leaf-900', 'text-leaf-900');
+    signupTab.classList.remove('border-transparent', 'text-leaf-600');
     
-    loginTab.classList.remove('border-blue-600', 'text-blue-600');
-    loginTab.classList.add('border-transparent', 'text-gray-400');
+    loginTab.classList.remove('border-leaf-900', 'text-leaf-900');
+    loginTab.classList.add('border-transparent', 'text-leaf-600');
     
     signupForm.classList.remove('hidden');
     loginForm.classList.add('hidden');
@@ -299,13 +299,7 @@ async function handleSignup(event) {
     const confirmPassword = confirmPasswordInput.value;
     
     
-    const branchInputs = document.getElementsByName('branch');
-    const selectedBranches = [];
-    for (const input of branchInputs) {
-        if (input.checked) {
-            selectedBranches.push(input.value);
-        }
-    }
+    const branch = document.querySelector('input[name="branch"]:checked')?.value;
     
     
     const batch = document.getElementById('signup-batch').value;
@@ -344,8 +338,8 @@ async function handleSignup(event) {
         return;
     }
     
-    if (selectedBranches.length === 0) {
-        showAuthError('Please select at least one branch.');
+    if (!branch) {
+        showAuthError('Please select your branch.');
         return;
     }
     
@@ -357,7 +351,6 @@ async function handleSignup(event) {
     const form = event.target;
     setSubmitting(form, true);
     try {
-        // The server stores one branch per user, so the first one selected is sent.
         // The signup form calls mentors "alumni"; the server calls them "mentor".
         const data = await postAuthRequest('/api/auth/register', {
             firstName,
@@ -365,7 +358,7 @@ async function handleSignup(event) {
             email,
             password,
             userType: userType === 'alumni' ? 'mentor' : 'student',
-            branch: selectedBranches[0],
+            branch,
             batch
         });
 
@@ -423,17 +416,12 @@ function handleLogout(event) {
 
 function showAuthError(message) {
     const errorContainer = document.createElement('div');
-    errorContainer.className = 'bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded relative mt-4';
+    errorContainer.className = 'bg-red-50 text-red-700 px-4 py-3 rounded-xl mb-4 flex justify-between gap-3';
     errorContainer.setAttribute('role', 'alert');
     
     errorContainer.innerHTML = `
-        <span class="block sm:inline"></span>
-        <span class="absolute top-0 bottom-0 right-0 px-4 py-3">
-            <svg class="fill-current h-6 w-6 text-red-500" role="button" xmlns="http:
-                <title>Close</title>
-                <path d="M14.348 14.849a1.2 1.2 0 0 1-1.697 0L10 11.819l-2.651 3.029a1.2 1.2 0 1 1-1.697-1.697l2.758-3.15-2.759-3.152a1.2 1.2 0 1 1 1.697-1.697L10 8.183l2.651-3.031a1.2 1.2 0 1 1 1.697 1.697l-2.758 3.152 2.758 3.15a1.2 1.2 0 0 1 0 1.698z"/>
-            </svg>
-        </span>
+        <span></span>
+        <button type="button" aria-label="Close"><i class="fas fa-times"></i></button>
     `;
     // Set as text, since messages can come from the server
     errorContainer.querySelector('span').textContent = message;
@@ -447,7 +435,7 @@ function showAuthError(message) {
     }
     
     
-    const closeButton = errorContainer.querySelector('svg');
+    const closeButton = errorContainer.querySelector('button');
     if (closeButton) {
         closeButton.addEventListener('click', () => {
             errorContainer.remove();

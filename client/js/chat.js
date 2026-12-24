@@ -260,9 +260,9 @@ const chat = {
 
         const status = document.getElementById('header-status');
         status.textContent = online ? 'Online' : 'Offline';
-        status.className = `text-xs ${online ? 'text-green-600' : 'text-gray-500'}`;
+        status.className = `text-xs ${online ? 'text-leaf-800 font-medium' : 'text-leaf-600'}`;
         document.getElementById('header-dot').className =
-            `absolute bottom-0 right-0 block h-2.5 w-2.5 rounded-full ring-2 ring-white ${online ? 'bg-green-400' : 'bg-gray-300'}`;
+            `absolute bottom-0 right-0 block h-2.5 w-2.5 rounded-full ring-2 ring-white ${online ? 'bg-green-500' : 'bg-leaf-400'}`;
 
         const profileLink = document.getElementById('header-profile');
         profileLink.href = `profile.html?id=${encodeURIComponent(userId)}`;
@@ -288,9 +288,9 @@ const chat = {
         const unreadCount = isOpen && !document.hidden ? 0 : conversation.unreadCount;
 
         const item = document.createElement('li');
-        item.className = isOpen ? 'bg-blue-50' : '';
+        item.className = isOpen ? 'bg-leaf-100' : '';
 
-        const button = createElement('button', 'conversation-item w-full text-left px-4 py-3 hover:bg-gray-50 transition duration-150 ease-in-out');
+        const button = createElement('button', 'conversation-item w-full text-left px-4 py-3 hover:bg-leaf-50 transition duration-150 ease-in-out');
         button.type = 'button';
         button.dataset.conversationId = conversation.id;
         button.addEventListener('click', () => this.openChat(conversation));
@@ -298,23 +298,23 @@ const chat = {
         const avatar = createElement('div', 'flex-shrink-0 relative');
         avatar.append(
             createAvatar(conversation.profileImage, 'h-12 w-12'),
-            createElement('span', `absolute bottom-0 right-0 block h-3 w-3 rounded-full ring-2 ring-white ${conversation.online ? 'bg-green-400' : 'bg-gray-300'}`)
+            createElement('span', `absolute bottom-0 right-0 block h-3 w-3 rounded-full ring-2 ring-white ${conversation.online ? 'bg-green-500' : 'bg-leaf-400'}`)
         );
 
         const firstLine = createElement('div', 'flex items-center justify-between');
         firstLine.append(
-            createElement('p', 'text-sm font-medium text-gray-900 truncate', conversation.name),
-            createElement('p', 'ml-2 flex-shrink-0 text-xs text-gray-500', formatTime(conversation.lastMessageTime))
+            createElement('p', 'text-sm font-medium text-leaf-950 truncate', conversation.name),
+            createElement('p', 'ml-2 flex-shrink-0 text-xs text-leaf-600', formatTime(conversation.lastMessageTime))
         );
 
         const secondLine = createElement('div', 'flex items-center justify-between');
         secondLine.append(createElement(
             'p',
-            `text-sm truncate ${unreadCount > 0 ? 'font-semibold text-gray-900' : 'text-gray-500'}`,
+            `text-sm truncate ${unreadCount > 0 ? 'font-semibold text-leaf-950' : 'text-leaf-600'}`,
             hideWords(conversation.lastMessage || 'No messages yet')
         ));
         if (unreadCount > 0) {
-            secondLine.append(createElement('span', 'unread-count ml-2 flex-shrink-0 bg-blue-600 text-white text-xs rounded-full px-2 py-0.5', unreadCount));
+            secondLine.append(createElement('span', 'unread-count ml-2 flex-shrink-0 bg-sun-400 text-leaf-950 font-medium text-xs rounded-full px-2 py-0.5', unreadCount));
         }
 
         const details = createElement('div', 'flex-1 min-w-0');
@@ -398,10 +398,10 @@ const chat = {
         const text = createElement('p', 'message-text text-sm whitespace-pre-wrap break-words');
         addTextWithHiddenWords(text, message.content);
 
-        const bubble = createElement('div', `min-w-0 rounded-lg shadow-sm px-4 py-2 max-w-xs sm:max-w-md ${
-            isMine ? 'bg-blue-600 text-white rounded-br-none' : 'bg-white text-gray-800 rounded-bl-none'
+        const bubble = createElement('div', `min-w-0 rounded-2xl shadow-sm px-4 py-2 max-w-xs sm:max-w-md ${
+            isMine ? 'bg-leaf-900 text-white rounded-br-none' : 'bg-white rounded-bl-none'
         }`);
-        bubble.append(text, createElement('p', `text-xs mt-1 ${isMine ? 'text-blue-100' : 'text-gray-500'}`, formatTime(message.timestamp)));
+        bubble.append(text, createElement('p', `text-xs mt-1 ${isMine ? 'text-leaf-200' : 'text-leaf-600'}`, formatTime(message.timestamp)));
 
         const row = createElement('div', `flex items-end ${isMine ? 'justify-end' : ''}`);
         if (!isMine) {
@@ -515,7 +515,7 @@ function addTextWithHiddenWords(element, text) {
         }
 
         const stars = '*'.repeat(part.length);
-        const hiddenWord = createElement('span', 'censored-word text-gray-800', stars);
+        const hiddenWord = createElement('span', 'censored-word text-leaf-950', stars);
         hiddenWord.addEventListener('click', () => {
             hiddenWord.textContent = part;
             setTimeout(() => {

@@ -4,81 +4,81 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Find People | MentorConnect</title>
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="js/theme.js"></script>
+    <!-- Loaded without holding up the page; system fonts show until it arrives -->
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600&family=Figtree:wght@400;500;600&display=swap" media="print" onload="this.media='all'">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
     <link rel="stylesheet" href="css/styles.css">
 </head>
-<body class="bg-gray-100 min-h-screen">
+<body class="bg-leaf-50 text-leaf-950 font-sans min-h-screen">
     
-    <nav class="bg-indigo-600 text-white shadow-lg">
-        <div class="container mx-auto px-4">
-            <div class="flex justify-between items-center py-4">
-                <div class="flex items-center">
-                    <a href="index.html" class="text-2xl font-bold">MentorConnect</a>
+    <nav class="bg-leaf-900">
+        <div class="px-4 mx-auto max-w-7xl sm:px-6 lg:px-8">
+            <div class="flex justify-between h-16">
+                <div class="flex">
+                    <div class="flex items-center flex-shrink-0">
+                        <a href="index.html" class="font-display font-semibold text-white text-2xl">MentorConnect</a>
+                    </div>
+                    <div class="hidden md:ml-6 md:flex md:space-x-6 lg:space-x-8">
+                        <a href="dashboard.html" class="border-transparent text-leaf-100 hover:text-white hover:border-leaf-200 whitespace-nowrap inline-flex items-center px-1 border-b-2 font-medium text-sm">Dashboard</a>
+                        <a href="search.html" class="border-sun-400 text-sun-400 whitespace-nowrap inline-flex items-center px-1 border-b-2 font-medium text-sm" aria-current="page">Find People</a>
+                        <a href="chat.html" class="border-transparent text-leaf-100 hover:text-white hover:border-leaf-200 whitespace-nowrap inline-flex items-center px-1 border-b-2 font-medium text-sm">Messages</a>
+                        <a href="profile.html" class="border-transparent text-leaf-100 hover:text-white hover:border-leaf-200 whitespace-nowrap inline-flex items-center px-1 border-b-2 font-medium text-sm">Profile</a>
+                    </div>
                 </div>
-                <div class="hidden md:flex items-center space-x-8">
-                    <a href="dashboard.html" class="hover:text-indigo-200">Dashboard</a>
-                    <a href="communities.html" class="hover:text-indigo-200">Communities</a>
-                    <a href="search.html" class="hover:text-indigo-200 border-b-2 border-white">Find People</a>
-                    <a href="chat.html" class="hover:text-indigo-200">Messages</a>
-                    <a href="profile.html" class="hover:text-indigo-200">Profile</a>
-                </div>
-                <div class="flex items-center space-x-4">
-                    <a href="ai-assistant.html" class="p-2 bg-white text-indigo-600 rounded-full hover:bg-indigo-100" title="AI Assistant">
-                        <i class="fas fa-robot"></i>
-                    </a>
-                    <button id="mobile-menu-button" class="md:hidden text-white focus:outline-none">
-                        <i class="fas fa-bars text-2xl"></i>
+                <div class="flex items-center space-x-2">
+                    <button id="mobile-menu-button" class="md:hidden p-2 text-white hover:text-sun-400" aria-label="Menu">
+                        <i class="fas fa-bars"></i>
                     </button>
                 </div>
             </div>
-            
-            <div id="mobile-menu" class="md:hidden hidden pb-4">
-                <a href="dashboard.html" class="block py-2 hover:text-indigo-200">Dashboard</a>
-                <a href="communities.html" class="block py-2 hover:text-indigo-200">Communities</a>
-                <a href="search.html" class="block py-2 hover:text-indigo-200">Find People</a>
-                <a href="chat.html" class="block py-2 hover:text-indigo-200">Messages</a>
-                <a href="profile.html" class="block py-2 hover:text-indigo-200">Profile</a>
-            </div>
+        </div>
+        
+        <div id="mobile-menu" class="md:hidden hidden pt-2 pb-3 space-y-1">
+            <a href="dashboard.html" class="border-transparent text-leaf-100 hover:bg-leaf-800 hover:text-white block pl-3 pr-4 py-2 border-l-4 font-medium">Dashboard</a>
+            <a href="search.html" class="bg-leaf-800 border-sun-400 text-sun-400 block pl-3 pr-4 py-2 border-l-4 font-medium" aria-current="page">Find People</a>
+            <a href="chat.html" class="border-transparent text-leaf-100 hover:bg-leaf-800 hover:text-white block pl-3 pr-4 py-2 border-l-4 font-medium">Messages</a>
+            <a href="profile.html" class="border-transparent text-leaf-100 hover:bg-leaf-800 hover:text-white block pl-3 pr-4 py-2 border-l-4 font-medium">Profile</a>
         </div>
     </nav>
 
     
     <div class="container mx-auto px-4 py-8">
-        <div class="flex flex-col md:flex-row">
+        <div class="flex flex-col lg:flex-row gap-8">
             
-            <div class="w-full md:w-1/4 p-4">
-                <div class="bg-white rounded-lg shadow-md p-6 sticky top-4">
-                    <h2 class="text-xl font-bold mb-4">Search Filters</h2>
+            <div class="w-full lg:w-72 lg:flex-shrink-0">
+                <div class="bg-white rounded-2xl p-6 lg:sticky lg:top-4">
+                    <h2 class="font-display font-semibold text-xl mb-4">Search Filters</h2>
                     <form id="search-form">
                         <div class="mb-4">
-                            <label class="block text-gray-700 mb-2" for="name-search">Name</label>
-                            <input type="text" id="name-search" name="name" class="w-full p-2 border rounded" placeholder="Search by name">
+                            <label class="block font-medium mb-2" for="name-search">Name</label>
+                            <input type="text" id="name-search" name="name" class="w-full px-4 py-2.5 bg-white border border-leaf-400 rounded-xl focus:outline-none focus:ring-2 focus:ring-leaf-800" placeholder="Search by name">
                         </div>
                         
                         <div class="mb-4">
-                            <label class="block text-gray-700 mb-2" for="batch-filter">Batch</label>
-                            <select id="batch-filter" name="batch" class="w-full p-2 border rounded">
+                            <label class="block font-medium mb-2" for="batch-filter">Batch</label>
+                            <select id="batch-filter" name="batch" class="w-full px-4 py-2.5 bg-white border border-leaf-400 rounded-xl focus:outline-none focus:ring-2 focus:ring-leaf-800">
                                 <option value="">Any Batch</option>
                             </select>
                         </div>
                         
                         <div class="mb-4">
-                            <label class="block text-gray-700 mb-2" for="branch-filter">Branch</label>
-                            <select id="branch-filter" name="branch" class="w-full p-2 border rounded">
+                            <label class="block font-medium mb-2" for="branch-filter">Branch</label>
+                            <select id="branch-filter" name="branch" class="w-full px-4 py-2.5 bg-white border border-leaf-400 rounded-xl focus:outline-none focus:ring-2 focus:ring-leaf-800">
                                 <option value="">Any Branch</option>
                             </select>
                         </div>
                         
                         <div class="mb-6">
-                            <label class="block text-gray-700 mb-2" for="interests-filter">Interests</label>
-                            <select id="interests-filter" name="interest" class="w-full p-2 border rounded">
+                            <label class="block font-medium mb-2" for="interests-filter">Interests</label>
+                            <select id="interests-filter" name="interest" class="w-full px-4 py-2.5 bg-white border border-leaf-400 rounded-xl focus:outline-none focus:ring-2 focus:ring-leaf-800">
                                 <option value="">Any Interest</option>
                             </select>
                         </div>
                         
                         <div class="mb-4">
-                            <label class="block text-gray-700 mb-2">Role</label>
+                            <label class="block font-medium mb-2">Role</label>
                             <div class="flex flex-wrap gap-x-4 gap-y-1">
                                 <label class="inline-flex items-center">
                                     <input type="radio" name="userType" value="" class="form-radio" checked>
@@ -96,7 +96,7 @@
                         </div>
                         
                         <div class="mb-4">
-                            <label class="block text-gray-700 mb-2">Availability</label>
+                            <label class="block font-medium mb-2">Availability</label>
                             <div class="flex space-x-4">
                                 <label class="inline-flex items-center">
                                     <input type="checkbox" id="available-filter" name="available" value="true" class="form-checkbox">
@@ -106,10 +106,10 @@
                         </div>
                         
                         <div class="flex space-x-2">
-                            <button type="submit" class="flex-1 bg-indigo-600 text-white py-2 px-4 rounded hover:bg-indigo-700 transition">
+                            <button type="submit" class="flex-1 bg-leaf-900 hover:bg-leaf-800 text-white font-medium px-5 py-2.5 rounded-full">
                                 Apply Filters
                             </button>
-                            <button type="reset" class="bg-gray-200 text-gray-700 py-2 px-4 rounded hover:bg-gray-300 transition">
+                            <button type="reset" class="bg-leaf-100 hover:bg-leaf-200 text-leaf-950 font-medium px-5 py-2.5 rounded-full">
                                 Reset
                             </button>
                         </div>
@@ -118,26 +118,26 @@
             </div>
 
             
-            <div class="w-full md:w-3/4 p-4">
-                <div class="bg-white rounded-lg shadow-md p-6">
+            <div class="flex-1 min-w-0">
+                <div>
                     <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-6">
-                        <h1 class="text-2xl font-bold">Find People</h1>
+                        <h1 class="font-display font-semibold text-4xl tracking-tight">Find People</h1>
                         <div class="mt-4 md:mt-0 w-full md:w-64">
                             <div class="relative">
-                                <input type="text" id="quick-search" placeholder="Quick search..." aria-label="Quick search by name" class="w-full p-2 pl-10 border rounded">
+                                <input type="text" id="quick-search" placeholder="Quick search..." aria-label="Quick search by name" class="w-full pl-10 pr-4 py-2.5 bg-white border border-leaf-400 rounded-xl focus:outline-none focus:ring-2 focus:ring-leaf-800">
                                 <div class="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none">
-                                    <i class="fas fa-search text-gray-400"></i>
+                                    <i class="fas fa-search text-leaf-600"></i>
                                 </div>
                             </div>
                         </div>
                     </div>
 
                     
-                    <div class="flex justify-between items-center text-sm text-gray-600 mb-6">
+                    <div class="flex flex-wrap justify-between items-center gap-2 text-sm text-leaf-600 mb-6">
                         <p id="results-count" aria-live="polite"></p>
                         <div class="flex items-center">
                             <label for="sort-by" class="mr-2">Sort by:</label>
-                            <select id="sort-by" name="sort" form="search-form" class="p-1 border rounded">
+                            <select id="sort-by" name="sort" form="search-form" class="px-3 py-1.5 bg-white border border-leaf-400 rounded-xl text-leaf-950">
                                 <option value="name">Name (A-Z)</option>
                                 <option value="batch">Batch (Recent first)</option>
                                 <option value="recent">Recently Active</option>
@@ -146,19 +146,19 @@
                     </div>
 
                     
-                    <div id="search-results" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                        <p class="col-span-full text-center py-10 text-gray-600">Loading people...</p>
+                    <div id="search-results" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-6">
+                        <p class="col-span-full text-center py-10 text-leaf-600">Loading people...</p>
                     </div>
                     
                     <div id="pagination" class="hidden flex justify-center mt-8">
-                        <nav class="inline-flex rounded-md shadow" aria-label="Pages">
-                            <button id="prev-page" class="px-3 py-2 rounded-l-md border border-gray-300 bg-white text-gray-500 hover:bg-gray-50">
+                        <nav class="inline-flex gap-1" aria-label="Pages">
+                            <button id="prev-page" class="px-4 py-2 rounded-full bg-white hover:bg-leaf-100">
                                 Previous
                             </button>
-                            <div id="pagination-numbers" class="hidden md:flex">
+                            <div id="pagination-numbers" class="hidden md:flex gap-1">
                                 
                             </div>
-                            <button id="next-page" class="px-3 py-2 rounded-r-md border border-gray-300 bg-white text-gray-500 hover:bg-gray-50">
+                            <button id="next-page" class="px-4 py-2 rounded-full bg-white hover:bg-leaf-100">
                                 Next
                             </button>
                         </nav>
@@ -170,74 +170,55 @@
 
     
     <template id="person-card-template">
-        <div class="border rounded-lg overflow-hidden shadow-md hover:shadow-lg transition flex flex-col">
-            <div class="relative">
-                <img class="person-image w-full h-48 object-cover" alt="">
-                <span class="person-online hidden absolute top-2 right-2 bg-green-500 w-3 h-3 rounded-full ring-2 ring-white" title="Online"></span>
+        <div class="bg-white rounded-2xl overflow-hidden flex flex-col">
+            <div class="person-tile batch-tile px-5 pt-5 pb-3 flex justify-between items-start gap-3">
+                <div class="min-w-0 break-words">
+                    <p class="person-batch font-display font-semibold text-5xl leading-none"></p>
+                    <p class="person-branch font-medium mt-2"></p>
+                </div>
+                <div class="relative flex-shrink-0">
+                    <img class="person-image w-14 h-14 rounded-full object-cover bg-white" alt="">
+                    <span class="person-online hidden absolute bottom-0 right-0 bg-green-500 w-3.5 h-3.5 rounded-full ring-2 ring-white" title="Online"></span>
+                </div>
             </div>
-            <div class="p-4 flex flex-col flex-1">
-                <h3 class="person-name font-bold text-lg break-words"></h3>
-                <p class="person-title text-gray-600 text-sm mb-2 break-words"></p>
-                <p class="person-batch text-gray-500 text-sm mb-2 break-words"></p>
-                <p class="person-available hidden text-green-700 text-sm mb-2"><i class="fas fa-check-circle mr-1"></i>Available for mentorship</p>
-                <div class="person-skills flex flex-wrap gap-1 mt-2 mb-3"></div>
-                <div class="flex justify-between items-center mt-auto pt-4">
-                    <a class="person-profile text-indigo-600 hover:text-indigo-800">View Profile</a>
-                    <a class="person-message bg-indigo-600 text-white px-3 py-1 rounded hover:bg-indigo-700 text-sm">Message</a>
+            <div class="p-5 flex flex-col flex-1">
+                <h3 class="person-name font-semibold text-lg break-words"></h3>
+                <p class="person-title text-leaf-600 break-words"></p>
+                <p class="person-available hidden text-leaf-800 text-sm font-medium mt-2"><i class="fas fa-check-circle mr-1"></i>Available for mentorship</p>
+                <div class="person-skills flex flex-wrap gap-1.5 mt-3"></div>
+                <div class="flex flex-wrap gap-2 mt-auto pt-5">
+                    <a class="person-profile bg-leaf-900 hover:bg-leaf-800 text-white font-medium px-4 py-2 rounded-full">View Profile</a>
+                    <a class="person-message border border-leaf-900 text-leaf-900 hover:bg-leaf-50 font-medium px-4 py-2 rounded-full">Message</a>
                 </div>
             </div>
         </div>
     </template>
 
     
-    <footer class="bg-gray-800 text-white py-8 mt-12">
+    <footer class="bg-leaf-950 text-white py-12 mt-12">
         <div class="container mx-auto px-4">
             <div class="flex flex-col md:flex-row justify-between">
                 <div class="mb-6 md:mb-0">
-                    <h2 class="text-2xl font-bold mb-4">MentorConnect</h2>
-                    <p class="text-gray-400">Connecting students with alumni mentors</p>
+                    <h2 class="font-display font-semibold text-2xl mb-4">MentorConnect</h2>
+                    <p class="text-leaf-200">Connecting students with alumni mentors</p>
                 </div>
-                <div class="grid grid-cols-2 md:grid-cols-3 gap-8">
-                    <div>
-                        <h3 class="text-lg font-semibold mb-4">Navigation</h3>
-                        <ul class="space-y-2">
-                            <li><a href="index.html" class="text-gray-400 hover:text-white">Home</a></li>
-                            <li><a href="dashboard.html" class="text-gray-400 hover:text-white">Dashboard</a></li>
-                            <li><a href="communities.html" class="text-gray-400 hover:text-white">Communities</a></li>
-                            <li><a href="search.html" class="text-gray-400 hover:text-white">Find People</a></li>
-                        </ul>
-                    </div>
-                    <div>
-                        <h3 class="text-lg font-semibold mb-4">Resources</h3>
-                        <ul class="space-y-2">
-                            <li><a href="#" class="text-gray-400 hover:text-white">Blog</a></li>
-                            <li><a href="#" class="text-gray-400 hover:text-white">FAQ</a></li>
-                            <li><a href="#" class="text-gray-400 hover:text-white">Support</a></li>
-                        </ul>
-                    </div>
-                    <div>
-                        <h3 class="text-lg font-semibold mb-4">Legal</h3>
-                        <ul class="space-y-2">
-                            <li><a href="#" class="text-gray-400 hover:text-white">Privacy Policy</a></li>
-                            <li><a href="#" class="text-gray-400 hover:text-white">Terms of Service</a></li>
-                        </ul>
-                    </div>
+                <div>
+                    <h3 class="font-medium mb-4">Navigation</h3>
+                    <ul class="space-y-2">
+                        <li><a href="index.html" class="text-leaf-200 hover:text-sun-400">Home</a></li>
+                        <li><a href="dashboard.html" class="text-leaf-200 hover:text-sun-400">Dashboard</a></li>
+                        <li><a href="search.html" class="text-leaf-200 hover:text-sun-400">Find People</a></li>
+                    </ul>
                 </div>
             </div>
-            <div class="border-t border-gray-700 mt-8 pt-8 flex flex-col md:flex-row justify-between items-center">
-                <p class="text-gray-400"> 2025 MentorConnect. All rights reserved.</p>
-                <div class="flex space-x-4 mt-4 md:mt-0">
-                    <a href="#" class="text-gray-400 hover:text-white"><i class="fab fa-facebook-f"></i></a>
-                    <a href="#" class="text-gray-400 hover:text-white"><i class="fab fa-twitter"></i></a>
-                    <a href="#" class="text-gray-400 hover:text-white"><i class="fab fa-instagram"></i></a>
-                    <a href="#" class="text-gray-400 hover:text-white"><i class="fab fa-linkedin-in"></i></a>
-                </div>
+            <div class="border-t border-leaf-800 mt-8 pt-8 flex flex-col md:flex-row justify-between items-center">
+                <p class="text-leaf-200"> 2025 MentorConnect. All rights reserved.</p>
             </div>
         </div>
     </footer>
 
     <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
-    <script src="https://cdn.socket.io/4.6.0/socket.io.min.js"></script>
+    <script src="/socket.io/socket.io.min.js"></script>
     <script src="js/auth.js"></script>
     <script src="js/socket-client.js"></script>
     <script src="js/search.js"></script>

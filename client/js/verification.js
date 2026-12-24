@@ -236,7 +236,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const verifiedDateElement = document.getElementById(`${prefix}-verified-date`);
         
         // Update status badge
-        statusElement.className = 'py-1 px-3 rounded-full bg-green-100 text-green-800 text-sm';
+        statusElement.className = 'py-1 px-3 rounded-full bg-leaf-200 text-leaf-900 text-sm';
         statusElement.textContent = 'Verified';
         
         // Show verified section
@@ -284,7 +284,7 @@ document.addEventListener('DOMContentLoaded', () => {
         
         if (status.verified) {
             // Document is verified
-            statusElement.className = 'py-1 px-3 rounded-full bg-green-100 text-green-800 text-sm';
+            statusElement.className = 'py-1 px-3 rounded-full bg-leaf-200 text-leaf-900 text-sm';
             statusElement.textContent = 'Verified';
             
             showElement(verifiedElement);
@@ -301,7 +301,7 @@ document.addEventListener('DOMContentLoaded', () => {
             document.getElementById(`${prefix}-rejection-reason`).textContent = status.rejectionReason;
         } else {
             // Document is pending or not yet uploaded
-            statusElement.className = 'py-1 px-3 rounded-full bg-gray-100 text-gray-600 text-sm';
+            statusElement.className = 'py-1 px-3 rounded-full bg-leaf-100 text-leaf-600 text-sm';
             statusElement.textContent = 'Pending';
             
             showElement(uploadFormElement);
@@ -321,7 +321,7 @@ document.addEventListener('DOMContentLoaded', () => {
     function updateAccountStatus(status) {
         switch (status) {
             case 'verified':
-                verificationStatus.className = 'text-center py-2 px-4 rounded-full bg-green-100 text-green-800 inline-block';
+                verificationStatus.className = 'text-center py-2 px-4 rounded-full bg-leaf-200 text-leaf-900 inline-block';
                 verificationStatus.textContent = 'Verified';
                 break;
             case 'rejected':
@@ -329,7 +329,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 verificationStatus.textContent = 'Rejected';
                 break;
             default:
-                verificationStatus.className = 'text-center py-2 px-4 rounded-full bg-yellow-100 text-yellow-800 inline-block';
+                verificationStatus.className = 'text-center py-2 px-4 rounded-full bg-sun-200 text-sun-900 inline-block';
                 verificationStatus.textContent = 'Pending Verification';
                 break;
         }
@@ -342,10 +342,10 @@ document.addEventListener('DOMContentLoaded', () => {
         toastMessage.textContent = message;
         
         if (type === 'success') {
-            toastIcon.className = 'text-green-500 mr-3';
+            toastIcon.className = 'text-leaf-800 mr-3';
             toastIcon.innerHTML = '<i class="fas fa-check-circle text-xl"></i>';
         } else {
-            toastIcon.className = 'text-red-500 mr-3';
+            toastIcon.className = 'text-red-600 mr-3';
             toastIcon.innerHTML = '<i class="fas fa-exclamation-circle text-xl"></i>';
         }
         

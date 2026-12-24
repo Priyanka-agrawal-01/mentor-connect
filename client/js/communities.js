@@ -23,13 +23,13 @@ document.addEventListener('DOMContentLoaded', function() {
                 
                 
                 communityTabs.forEach(t => {
-                    t.classList.remove('active', 'text-indigo-600', 'border-indigo-600');
-                    t.classList.add('text-gray-500', 'hover:text-indigo-800');
+                    t.classList.remove('active', 'text-leaf-900', 'border-leaf-900');
+                    t.classList.add('border-transparent', 'text-leaf-600', 'hover:text-leaf-900');
                 });
                 
                 
-                e.currentTarget.classList.add('active', 'text-indigo-600', 'border-indigo-600');
-                e.currentTarget.classList.remove('text-gray-500', 'hover:text-indigo-800');
+                e.currentTarget.classList.add('active', 'text-leaf-900', 'border-leaf-900');
+                e.currentTarget.classList.remove('border-transparent', 'text-leaf-600', 'hover:text-leaf-900');
                 
                 
                 const type = e.currentTarget.getAttribute('data-type');
@@ -257,7 +257,7 @@ function renderCommunities(communities) {
     if (communities.length === 0) {
         communitiesGrid.innerHTML = `
             <div class="col-span-full text-center py-8">
-                <p class="text-gray-500">No communities found matching your criteria.</p>
+                <p class="text-leaf-600">No communities found matching your criteria.</p>
             </div>
         `;
         return;
@@ -265,34 +265,20 @@ function renderCommunities(communities) {
     
     communities.forEach(community => {
         const communityCard = document.createElement('div');
-        communityCard.className = 'overflow-hidden rounded-lg shadow-md border border-gray-200 hover:shadow-lg transition';
+        communityCard.className = 'bg-white rounded-2xl overflow-hidden flex flex-col cursor-pointer';
         communityCard.setAttribute('data-community-id', community.id);
         communityCard.setAttribute('data-community-type', community.type);
         
-        let categoryBadge = '';
-        let bgColor = '';
-        
-        if (community.type === 'branch') {
-            categoryBadge = `<span class="bg-indigo-700 text-xs px-2 py-1 rounded">Branch</span>`;
-            bgColor = 'bg-indigo-600';
-        } else if (community.type === 'batch') {
-            categoryBadge = `<span class="bg-blue-700 text-xs px-2 py-1 rounded">Batch</span>`;
-            bgColor = 'bg-blue-600';
-        } else if (community.type === 'interest') {
-            categoryBadge = `<span class="bg-purple-700 text-xs px-2 py-1 rounded">Interest</span>`;
-            bgColor = 'bg-purple-600';
-        }
+        const typeLabel = community.type.charAt(0).toUpperCase() + community.type.slice(1);
         
         communityCard.innerHTML = `
-            <div class="${bgColor} h-32 relative">
-                <div class="absolute bottom-0 left-0 p-4 text-white">
-                    ${categoryBadge}
-                </div>
+            <div class="batch-tile px-5 pt-4 pb-5" data-type="${community.type}">
+                <p class="text-sm font-medium">${typeLabel}</p>
+                <h3 class="font-display font-semibold text-2xl leading-tight mt-1">${community.name}</h3>
             </div>
-            <div class="p-4">
-                <h3 class="font-bold text-lg mb-1">${community.name}</h3>
-                <p class="text-gray-600 text-sm mb-3">${community.description.substring(0, 80)}${community.description.length > 80 ? '...' : ''}</p>
-                <div class="flex items-center text-sm text-gray-500 mb-4">
+            <div class="p-5 flex flex-col flex-1">
+                <p class="text-leaf-600 mb-4">${community.description.substring(0, 80)}${community.description.length > 80 ? '...' : ''}</p>
+                <div class="flex flex-wrap gap-y-1 items-center text-sm text-leaf-600 mb-5">
                     <span class="flex items-center mr-4">
                         <i class="fas fa-users mr-1"></i> ${community.memberCount} members
                     </span>
@@ -300,9 +286,9 @@ function renderCommunities(communities) {
                         <i class="fas fa-calendar-alt mr-1"></i> ${formatDate(community.createdAt)}
                     </span>
                 </div>
-                <div class="flex justify-between items-center">
-                    <a href="community-detail.html?id=${community.id}" class="text-indigo-600 hover:text-indigo-800">View Details</a>
-                    <button class="join-community-btn px-3 py-1 rounded text-sm ${community.isMember ? 'bg-gray-200 text-gray-600' : 'bg-indigo-600 text-white hover:bg-indigo-700'}" 
+                <div class="flex flex-wrap gap-2 mt-auto">
+                    <a href="community-detail.html?id=${community.id}" class="border border-leaf-900 text-leaf-900 hover:bg-leaf-50 font-medium px-4 py-2 rounded-full">View Details</a>
+                    <button class="join-community-btn font-medium px-4 py-2 rounded-full ${community.isMember ? 'bg-leaf-100 text-leaf-600' : 'bg-leaf-900 text-white hover:bg-leaf-800'}" 
                         data-community-id="${community.id}" ${community.isMember ? 'disabled' : ''}>
                         ${community.isMember ? 'Joined' : 'Join'}
                     </button>
@@ -346,24 +332,19 @@ function renderUserCommunities(communities) {
     
     if (communities.length === 0) {
         userCommunitiesList.innerHTML = `
-            <li class="text-gray-500 text-sm py-2">
+            <li class="text-leaf-600 text-sm py-2">
                 You are not a member of any communities yet.
             </li>
         `;
         return;
     }
     
-    const colors = ['indigo', 'green', 'yellow', 'blue', 'red', 'purple'];
-    
-    communities.forEach((community, index) => {
-        const colorIndex = index % colors.length;
-        const colorClass = `bg-${colors[colorIndex]}-500`;
-        
+    communities.forEach(community => {
         const communityItem = document.createElement('li');
-        communityItem.className = 'flex items-center py-2 hover:bg-indigo-50 rounded px-2';
+        communityItem.className = 'flex items-center py-2 hover:bg-leaf-50 rounded-xl px-2';
         communityItem.innerHTML = `
-            <span class="w-3 h-3 ${colorClass} rounded-full mr-2"></span>
-            <a href="community-detail.html?id=${community.id}" class="text-indigo-600 hover:text-indigo-800">${community.name}</a>
+            <span class="batch-tile w-4 h-4 rounded mr-3 flex-shrink-0" data-type="${community.type}"></span>
+            <a href="community-detail.html?id=${community.id}" class="text-leaf-900 hover:underline">${community.name}</a>
         `;
         
         userCommunitiesList.appendChild(communityItem);
@@ -483,11 +464,11 @@ function findRecommendedCommunities() {
     if (allTab) {
         const communityTabs = document.querySelectorAll('.community-tab');
         communityTabs.forEach(t => {
-            t.classList.remove('active', 'text-indigo-600', 'border-indigo-600');
-            t.classList.add('text-gray-500', 'hover:text-indigo-800');
+            t.classList.remove('active', 'text-leaf-900', 'border-leaf-900');
+            t.classList.add('border-transparent', 'text-leaf-600', 'hover:text-leaf-900');
         });
-        allTab.classList.add('active', 'text-indigo-600', 'border-indigo-600');
-        allTab.classList.remove('text-gray-500', 'hover:text-indigo-800');
+        allTab.classList.add('active', 'text-leaf-900', 'border-leaf-900');
+        allTab.classList.remove('border-transparent', 'text-leaf-600', 'hover:text-leaf-900');
     }
     
     
@@ -506,8 +487,8 @@ function joinCommunity(communityId, buttonElement) {
     
     
     buttonElement.textContent = 'Joined';
-    buttonElement.classList.remove('bg-indigo-600', 'text-white', 'hover:bg-indigo-700');
-    buttonElement.classList.add('bg-gray-200', 'text-gray-600');
+    buttonElement.classList.remove('bg-leaf-900', 'text-white', 'hover:bg-leaf-800');
+    buttonElement.classList.add('bg-leaf-100', 'text-leaf-600');
     buttonElement.disabled = true;
     
     
@@ -556,10 +537,8 @@ function formatDate(dateString) {
 
 function showToast(message, type = 'success') {
     const toast = document.createElement('div');
-    toast.className = `fixed bottom-4 right-4 px-4 py-2 rounded-lg shadow-lg transition-all transform translate-y-0 opacity-100 z-50 ${
-        type === 'success' ? 'bg-green-500' : 
-        type === 'error' ? 'bg-red-500' : 
-        type === 'info' ? 'bg-blue-500' : 'bg-green-500'
+    toast.className = `fixed bottom-4 right-4 px-5 py-3 rounded-2xl shadow-lg transition-all transform translate-y-0 opacity-100 z-50 ${
+        type === 'error' ? 'bg-red-600' : 'bg-leaf-800'
     } text-white`;
     
     toast.innerHTML = `

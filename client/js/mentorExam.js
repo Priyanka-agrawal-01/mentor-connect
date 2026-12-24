@@ -102,6 +102,7 @@ const mentorExam = {
     
     timeUp: function() {
         clearInterval(this.timer);
+        this.saveAnswer(this.currentQuestion);
         alert('Time\'s up! Your exam will be submitted automatically.');
         this.submitExam(this.answers);
     },
@@ -169,8 +170,9 @@ const mentorExam = {
             // Show error message to user
             const errorMessage = document.getElementById('error-message');
             if (errorMessage) {
-                errorMessage.textContent = 'Failed to submit the exam. Please check your connection and try again.';
+                errorMessage.textContent = 'Your exam could not be submitted. Your answers are still on this page, and Save Progress keeps them for later.';
                 errorMessage.classList.remove('hidden');
+                errorMessage.scrollIntoView({ block: 'nearest' });
             }
             
             const submitBtn = document.getElementById('submit-exam-btn');
@@ -180,7 +182,7 @@ const mentorExam = {
             }
             this.isSubmitting = false;
             
-            throw error;
+            return null;
         }
     },
 
@@ -262,18 +264,18 @@ const mentorExam = {
         if (questionContainer) {
             questionContainer.innerHTML = `
                 <div>
-                    <h3 class="text-lg font-medium text-gray-900 mb-4">${question.question}</h3>
+                    <h3 class="font-display font-semibold text-2xl leading-snug mb-4">${question.question}</h3>
                     <div class="mt-4">
-                        <label for="answer-${questionIndex}" class="block text-sm font-medium text-gray-700 mb-2">
+                        <label for="answer-${questionIndex}" class="block font-medium mb-2">
                             Your Answer (Max ${question.maxWords} words)
                         </label>
                         <textarea 
                             id="answer-${questionIndex}" 
                             rows="8" 
-                            class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500"
+                            class="w-full px-4 py-2.5 bg-white border border-leaf-400 rounded-xl focus:outline-none focus:ring-2 focus:ring-leaf-800"
                             placeholder="Type your answer here..."
-                        >${this.answers[questionIndex] || ''}</textarea>
-                        <p class="mt-1 text-sm text-gray-500">
+                        ></textarea>
+                        <p class="mt-1 text-sm text-leaf-600">
                             Word count: <span id="word-count-${questionIndex}">
                                 ${this.answers[questionIndex] ? this.answers[questionIndex].split(/\s+/).filter(word => word.length > 0).length : 0}
                             </span> / ${question.maxWords}
@@ -285,6 +287,7 @@ const mentorExam = {
             // Add event listener for word count
             const textarea = document.getElementById(`answer-${questionIndex}`);
             if (textarea) {
+                textarea.value = this.answers[questionIndex] || '';
                 textarea.addEventListener('input', (e) => {
                     const words = e.target.value.split(/\s+/).filter(word => word.length > 0);
                     document.getElementById(`word-count-${questionIndex}`).textContent = words.length;
@@ -300,8 +303,9 @@ const mentorExam = {
             }
         }
         
-        // Update question navigator
+        // Update question navigator and flag button
         this.updateQuestionNavigator(questionIndex);
+        this.updateFlagButton(questionIndex);
     },
     
     updateQuestionNavigator: function(currentIndex) {
@@ -315,14 +319,14 @@ const mentorExam = {
             button.textContent = index + 1;
             button.className = `w-10 h-10 rounded-full flex items-center justify-center text-sm font-medium ${
                 index === currentIndex 
-                    ? 'bg-blue-600 text-white' 
+                    ? 'bg-leaf-900 text-white' 
                     : this.answers[index] 
-                        ? 'bg-green-100 text-green-800' 
-                        : 'bg-gray-100 text-gray-800 hover:bg-gray-200'
+                        ? 'bg-leaf-200 text-leaf-900' 
+                        : 'bg-white hover:bg-leaf-100'
             }`;
             
             if (this.flaggedQuestions.includes(index)) {
-                button.innerHTML += ' <i class="fas fa-flag text-yellow-500 text-xs"></i>';
+                button.innerHTML += ' <i class="fas fa-flag text-sun-500 text-xs ml-0.5"></i>';
             }
             
             button.addEventListener('click', () => {
@@ -346,22 +350,25 @@ const mentorExam = {
         }
         
         this.updateQuestionNavigator(questionIndex);
-        
-        // Update flag button state
+        this.updateFlagButton(questionIndex);
+    },
+    
+    updateFlagButton: function(questionIndex) {
         const flagButton = document.getElementById('flag-btn');
-        if (flagButton) {
-            if (flagIndex === -1) {
-                flagButton.classList.add('bg-yellow-50', 'border-yellow-500');
-                flagButton.innerHTML = '<i class="fas fa-flag text-yellow-600 mr-2"></i> Flagged for Review';
-            } else {
-                flagButton.classList.remove('bg-yellow-50', 'border-yellow-500');
-                flagButton.innerHTML = '<i class="far fa-flag text-gray-500 mr-2"></i> Flag for Review';
-            }
-        }
+        if (!flagButton) return;
+        
+        const isFlagged = this.flaggedQuestions.includes(questionIndex);
+        flagButton.classList.toggle('bg-sun-200', isFlagged);
+        flagButton.innerHTML = isFlagged
+            ? '<i class="fas fa-flag mr-2"></i> Flagged for Review'
+            : '<i class="far fa-flag mr-2"></i> Flag for Review';
     },
     
     saveProgress: function() {
         try {
+            // Include the answer that is still being typed
+            this.saveAnswer(this.currentQuestion);
+            
             const progress = {
                 answers: this.answers,
                 currentQuestion: this.currentQuestion,
@@ -374,7 +381,7 @@ const mentorExam = {
             
             // Show save confirmation
             const saveBtn = document.getElementById('save-btn');
-            if (saveBtn) {
+            if (saveBtn && !saveBtn.disabled) {
                 const originalText = saveBtn.innerHTML;
                 saveBtn.disabled = true;
                 saveBtn.innerHTML = '<i class="fas fa-check mr-2"></i> Saved!';
@@ -403,15 +410,6 @@ const mentorExam = {
                 // Update UI
                 this.showQuestion(this.currentQuestion);
                 this.updateTimerDisplay();
-                
-                // Restore flag button state if current question is flagged
-                if (this.flaggedQuestions.includes(this.currentQuestion)) {
-                    const flagButton = document.getElementById('flag-btn');
-                    if (flagButton) {
-                        flagButton.classList.add('bg-yellow-50', 'border-yellow-500');
-                        flagButton.innerHTML = '<i class="fas fa-flag text-yellow-600 mr-2"></i> Flagged for Review';
-                    }
-                }
                 
                 return true;
             }

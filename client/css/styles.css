@@ -141,3 +141,41 @@ html {
     box-shadow: 0 0 0 0 rgba(59, 130, 246, 0);
   }
 }
+
+/* Yearbook tiles: a batch year on the colour of its branch. Communities use them too, coloured by type. */
+.batch-tile {
+  background-color: #CFE6C9;
+  color: #14452F;
+}
+
+.batch-tile[data-branch="ECE"],
+.batch-tile[data-type="batch"] {
+  background-color: #FFE3A3;
+  color: #5A3B00;
+}
+
+.batch-tile[data-branch="AIML"] {
+  background-color: #F6CFC4;
+  color: #6B2413;
+}
+
+.batch-tile[data-branch="IT"],
+.batch-tile[data-type="interest"] {
+  background-color: #C7E2EC;
+  color: #123F52;
+}
+
+.batch-tile[data-branch="MECH"] {
+  background-color: #DDD9CC;
+  color: #3F3A2A;
+}
+
+.batch-tile[data-branch="CIVIL"] {
+  background-color: #DCD3EC;
+  color: #3B2A5E;
+}
+
+input[type="checkbox"],
+input[type="radio"] {
+  accent-color: #14452F;
+}

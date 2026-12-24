@@ -139,8 +139,8 @@ function addMessageToChat(sender, message) {
     if (sender === 'user') {
         
         messageElement.innerHTML = `
-            <div class="ml-auto">
-                <div class="bg-indigo-600 text-white rounded-lg p-3 max-w-3/4">
+            <div class="ml-auto max-w-[75%]">
+                <div class="bg-leaf-900 text-white rounded-2xl px-4 py-3 break-words">
                     <p>${formatMessage(message)}</p>
                 </div>
             </div>
@@ -153,12 +153,12 @@ function addMessageToChat(sender, message) {
         
         messageElement.innerHTML = `
             <div class="flex-shrink-0 mr-3">
-                <div class="w-10 h-10 bg-indigo-100 text-indigo-600 rounded-full flex items-center justify-center">
+                <div class="w-10 h-10 bg-leaf-900 text-sun-400 rounded-full flex items-center justify-center">
                     <i class="fas fa-robot"></i>
                 </div>
             </div>
-            <div class="bg-indigo-100 rounded-lg p-3 max-w-3/4">
-                <p class="text-gray-800">${formatMessage(message)}</p>
+            <div class="bg-leaf-100 rounded-2xl p-4 max-w-[75%] break-words">
+                <p>${formatMessage(message)}</p>
             </div>
         `;
         
@@ -186,15 +186,15 @@ function showTypingIndicator() {
     indicatorElement.className = 'flex items-start';
     indicatorElement.innerHTML = `
         <div class="flex-shrink-0 mr-3">
-            <div class="w-10 h-10 bg-indigo-100 text-indigo-600 rounded-full flex items-center justify-center">
+            <div class="w-10 h-10 bg-leaf-900 text-sun-400 rounded-full flex items-center justify-center">
                 <i class="fas fa-robot"></i>
             </div>
         </div>
-        <div class="bg-indigo-100 rounded-lg p-3 max-w-3/4">
+        <div class="bg-leaf-100 rounded-2xl p-4 max-w-[75%] break-words">
             <div class="flex space-x-1">
-                <div class="w-2 h-2 bg-gray-500 rounded-full animate-bounce" style="animation-delay: 0ms;"></div>
-                <div class="w-2 h-2 bg-gray-500 rounded-full animate-bounce" style="animation-delay: 150ms;"></div>
-                <div class="w-2 h-2 bg-gray-500 rounded-full animate-bounce" style="animation-delay: 300ms;"></div>
+                <div class="w-2 h-2 bg-leaf-600 rounded-full animate-bounce" style="animation-delay: 0ms;"></div>
+                <div class="w-2 h-2 bg-leaf-600 rounded-full animate-bounce" style="animation-delay: 150ms;"></div>
+                <div class="w-2 h-2 bg-leaf-600 rounded-full animate-bounce" style="animation-delay: 300ms;"></div>
             </div>
         </div>
     `;
@@ -210,7 +210,7 @@ function formatMessage(message) {
     
     message = message.replace(
         /(https?:\/\/[^\s]+)/g, 
-        '<a href="$1" target="_blank" class="text-blue-600 hover:underline">$1</a>'
+        '<a href="$1" target="_blank" class="underline">$1</a>'
     );
     
     
@@ -228,7 +228,7 @@ function formatMessage(message) {
     
     message = message.replace(
         /\n---\n/g,
-        '<hr class="my-2 border-gray-300">'
+        '<hr class="my-2 border-leaf-400">'
     );
     
     

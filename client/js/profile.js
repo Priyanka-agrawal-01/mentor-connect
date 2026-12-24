@@ -162,11 +162,12 @@ function renderProfileData(user) {
     }
     
     if (user.batch) {
-        document.getElementById('user-batch').textContent = `Batch: ${user.batch}`;
+        document.getElementById('user-batch').textContent = user.batch;
     }
     
     if (user.branch) {
-        document.getElementById('user-branch').textContent = `Branch: ${user.branch}`;
+        document.getElementById('user-branch').textContent = user.branch;
+        document.getElementById('profile-tile').dataset.branch = user.branch;
     }
     
     // Bio
@@ -183,12 +184,12 @@ function renderProfileData(user) {
             skillsContainer.innerHTML = '';
             user.skills.forEach(skill => {
                 const skillBadge = document.createElement('span');
-                skillBadge.className = 'bg-blue-100 text-blue-800 px-2 py-1 rounded text-sm';
+                skillBadge.className = 'bg-leaf-100 text-leaf-900 px-3 py-1 rounded-full text-sm font-medium';
                 skillBadge.textContent = skill;
                 skillsContainer.appendChild(skillBadge);
             });
         } else {
-            skillsContainer.innerHTML = '<p class="text-gray-500">No skills listed.</p>';
+            skillsContainer.innerHTML = '<p class="text-leaf-600">No skills listed.</p>';
         }
     }
     
@@ -199,12 +200,12 @@ function renderProfileData(user) {
             interestsContainer.innerHTML = '';
             user.interests.forEach(interest => {
                 const interestBadge = document.createElement('span');
-                interestBadge.className = 'bg-green-100 text-green-800 px-2 py-1 rounded text-sm';
+                interestBadge.className = 'border border-leaf-200 px-3 py-1 rounded-full text-sm font-medium';
                 interestBadge.textContent = interest;
                 interestsContainer.appendChild(interestBadge);
             });
         } else {
-            interestsContainer.innerHTML = '<p class="text-gray-500">No interests listed.</p>';
+            interestsContainer.innerHTML = '<p class="text-leaf-600">No interests listed.</p>';
         }
     }
     
@@ -215,12 +216,12 @@ function renderProfileData(user) {
             goalsContainer.innerHTML = '';
             user.careerGoals.forEach(goal => {
                 const goalBadge = document.createElement('span');
-                goalBadge.className = 'bg-purple-100 text-purple-800 px-2 py-1 rounded text-sm';
+                goalBadge.className = 'bg-sun-200 text-sun-900 px-3 py-1 rounded-full text-sm font-medium';
                 goalBadge.textContent = goal;
                 goalsContainer.appendChild(goalBadge);
             });
         } else {
-            goalsContainer.innerHTML = '<p class="text-gray-500">No career goals listed.</p>';
+            goalsContainer.innerHTML = '<p class="text-leaf-600">No career goals listed.</p>';
         }
     }
     
@@ -251,7 +252,7 @@ function renderProfileData(user) {
             badgesContainer.innerHTML = '';
             user.badges.forEach(badge => {
                 const badgeElement = document.createElement('div');
-                badgeElement.className = 'flex flex-col items-center justify-center bg-gray-100 p-2 rounded';
+                badgeElement.className = 'flex flex-col items-center justify-center bg-leaf-50 p-2 rounded-xl';
                 badgeElement.innerHTML = `
                     <div class="w-12 h-12 flex items-center justify-center rounded-full mb-1">
                         <i class="text-white"></i>
@@ -265,7 +266,7 @@ function renderProfileData(user) {
                 badgesContainer.appendChild(badgeElement);
             });
         } else {
-            badgesContainer.innerHTML = '<p class="text-gray-500">No badges earned yet.</p>';
+            badgesContainer.innerHTML = '<p class="col-span-full text-leaf-600">No badges earned yet.</p>';
         }
     }
     
@@ -277,8 +278,8 @@ function renderProfileData(user) {
             user.communities.forEach(community => {
                 const communityElement = document.createElement('li');
                 communityElement.innerHTML = `
-                    <a class="flex items-center p-2 hover:bg-indigo-50 rounded transition">
-                        <span class="w-2 h-2 bg-indigo-600 rounded-full mr-2"></span>
+                    <a class="flex items-center p-2 hover:bg-leaf-50 rounded-xl">
+                        <span class="w-2 h-2 bg-leaf-900 rounded-full mr-2"></span>
                         <span></span>
                     </a>
                 `;
@@ -288,7 +289,7 @@ function renderProfileData(user) {
                 communitiesContainer.appendChild(communityElement);
             });
         } else {
-            communitiesContainer.innerHTML = '<li class="text-gray-500">Not a member of any communities.</li>';
+            communitiesContainer.innerHTML = '<li class="text-leaf-600">Not a member of any communities.</li>';
         }
     }
     
@@ -358,7 +359,7 @@ function renderMentorshipButton(status) {
 
     button.innerHTML = `<i class="fas ${icon} mr-2"></i> ${text}`;
     button.disabled = !canRequest;
-    button.classList.toggle('hover:bg-green-700', canRequest);
+    button.classList.toggle('hover:bg-sun-300', canRequest);
     button.classList.toggle('opacity-75', !canRequest);
     button.classList.toggle('cursor-default', !canRequest);
 
@@ -374,7 +375,9 @@ function renderMatchScore(score) {
         
         if (matchScoreContainer && matchPercentage) {
             matchScoreContainer.classList.remove('hidden');
-            matchPercentage.textContent = `${Math.round(score * 100)}%`;
+            const percentage = `${Math.round(score * 100)}%`;
+            matchPercentage.textContent = percentage;
+            document.getElementById('match-bar').style.width = percentage;
         }
     }
 }
@@ -486,10 +489,10 @@ function showToast(message, type = 'success') {
     // Set icon based on type
     if (type === 'success') {
         toastIcon.innerHTML = '<i class="fas fa-check-circle text-xl"></i>';
-        toastIcon.className = 'text-green-500 mr-3';
+        toastIcon.className = 'text-leaf-800 mr-3';
     } else {
         toastIcon.innerHTML = '<i class="fas fa-exclamation-circle text-xl"></i>';
-        toastIcon.className = 'text-red-500 mr-3';
+        toastIcon.className = 'text-red-600 mr-3';
     }
     
     // Show toast
