@@ -23,8 +23,14 @@ function initializeDashboard() {
             updateActiveUsers(currentUser);
         });
         
-        window.socketClient.on('connection-request', (data) => {
-            checkConnectionRequests(currentUser);
+        window.socketClient.on('connection-request', () => {
+            loadMentorshipRequests(currentUser);
+            showNotification('You have a new mentorship request', 'info');
+        });
+        
+        // Pick up requests that arrived while this page was disconnected
+        window.socketClient.on('connect', () => {
+            loadMentorshipRequests(currentUser);
         });
         
         window.socketClient.on('online-users-status', (data) => {
@@ -58,11 +64,10 @@ function initializeDashboard() {
     
     setupActiveUsersDisplay(currentUser);
     
-    checkConnectionRequests(currentUser);
+    loadMentorshipRequests(currentUser);
     
     setInterval(function() {
         updateActiveUsers(currentUser);
-        checkConnectionRequests(currentUser);
     }, 10000); 
     
     setupLogoutFunctionality();
@@ -247,6 +252,26 @@ function preloadUserPreferences() {
     }
 }
 
+// Call the server as the logged-in user. Returns the response data; throws an error with a message for the user if it fails.
+async function callApi(path, { method = 'GET', body, errorMessage = 'Something went wrong. Please try again.' } = {}) {
+    const response = await fetch(path, {
+        method,
+        headers: {
+            'Content-Type': 'application/json',
+            'x-auth-token': sessionStorage.getItem('token') || ''
+        },
+        body: body && JSON.stringify(body)
+    }).catch(() => {
+        throw new Error('Could not reach the server. Please try again.');
+    });
+    const data = await response.json().catch(() => ({}));
+    
+    if (!response.ok || !data.success) {
+        throw new Error(data.message || errorMessage);
+    }
+    return data;
+}
+
 // Load the server's mentor recommendations and show them as cards.
 // Returns how many mentors were shown; throws an error with a message for the user if it fails.
 async function generateAiMatches(preferences) {
@@ -257,18 +282,9 @@ async function generateAiMatches(preferences) {
     }
     
     // The server returns mentors sorted by match score, highest first
-    const response = await fetch('/api/mentorships/recommended', {
-        headers: {
-            'x-auth-token': sessionStorage.getItem('token') || ''
-        }
-    }).catch(() => {
-        throw new Error('Could not reach the server. Please try again.');
+    const data = await callApi('/api/mentorships/recommended', {
+        errorMessage: 'Error generating matches. Please try again.'
     });
-    const data = await response.json().catch(() => ({}));
-    
-    if (!response.ok || !data.success || !Array.isArray(data.recommendations)) {
-        throw new Error(data.message || 'Error generating matches. Please try again.');
-    }
     
     // Keep only mentors from the chosen branches, if any were chosen
     let mentors = data.recommendations;
@@ -694,96 +710,79 @@ function updateUserStatuses(statuses) {
 }
 
 
-function checkConnectionRequests(currentUser) {
+// Show a mentor the students waiting for their answer
+async function loadMentorshipRequests(currentUser) {
+    if (currentUser.userType !== 'mentor') return;
     
-    if (window.socketClient && window.socketClient.connected) {
-        
-        
-    } else {
-        
-        const requests = window.sharedData.getConnectionRequests(currentUser.id);
-        showConnectionRequests(requests, currentUser);
+    try {
+        const { requests } = await callApi('/api/mentorships/requests');
+        document.getElementById('mentorship-requests-list').replaceChildren(
+            ...requests.map(request => createRequestCard(request, currentUser))
+        );
+        document.getElementById('mentorship-requests').classList.toggle('hidden', requests.length === 0);
+    } catch (error) {
+        console.error('Error loading mentorship requests:', error);
+        showNotification(`Could not load your mentorship requests. ${error.message}`, 'error');
     }
 }
 
 
-function showConnectionRequests(requests, currentUser) {
-    if (!requests || requests.length === 0) return;
+// Build a card with a student's request and the buttons to answer it.
+// The student's text is escaped because they write it themselves.
+function createRequestCard(request, currentUser) {
+    const student = request.student;
+    const studentName = `${student.firstName} ${student.lastName}`;
+    const details = [student.title, `${student.branch} ${student.batch}`].filter(Boolean).join(', ');
     
+    const card = document.createElement('div');
+    card.className = 'bg-white rounded-xl shadow-sm p-6';
+    card.setAttribute('data-request-id', request._id);
     
-    let notificationsContainer = document.getElementById('notifications-container');
+    card.innerHTML = `
+        <div class="flex items-center mb-4">
+            <img src="assets/profile-placeholder.svg" alt="" class="w-12 h-12 rounded-full mr-4 flex-shrink-0">
+            <div class="min-w-0 break-words">
+                <h3 class="font-semibold text-lg">${escapeHtml(studentName)}</h3>
+                <p class="text-gray-600 text-sm">${escapeHtml(details)}</p>
+            </div>
+            <span class="ml-auto pl-4 text-gray-500 text-sm">${new Date(request.createdAt).toLocaleDateString()}</span>
+        </div>
+        <p class="text-gray-700 mb-3 whitespace-pre-line break-words">${escapeHtml(request.message)}</p>
+        <p class="text-gray-600 text-sm mb-1 whitespace-pre-line break-words"><span class="font-medium">Goals:</span> ${escapeHtml(request.goals)}</p>
+        <p class="text-gray-600 text-sm mb-4"><span class="font-medium">Expected duration:</span> ${escapeHtml(request.duration)}</p>
+        <div class="flex flex-wrap gap-2">
+            <button class="accept-request px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 disabled:opacity-50">Accept</button>
+            <button class="decline-request px-4 py-2 bg-gray-200 text-gray-800 rounded-md hover:bg-gray-300 disabled:opacity-50">Decline</button>
+            <a href="chat.html?userId=${encodeURIComponent(student._id)}" class="px-4 py-2 border border-blue-600 text-blue-600 rounded-md hover:bg-blue-50">Message</a>
+            <a href="profile.html?id=${encodeURIComponent(student._id)}" class="px-4 py-2 text-blue-600 hover:underline">View Profile</a>
+        </div>
+    `;
     
-    if (!notificationsContainer) {
-        notificationsContainer = document.createElement('div');
-        notificationsContainer.id = 'notifications-container';
-        notificationsContainer.className = 'fixed right-4 top-20 z-50 max-w-sm w-full space-y-4';
-        document.body.appendChild(notificationsContainer);
-    }
-    
-    
-    requests.forEach(request => {
+    const buttons = card.querySelectorAll('button');
+    const answer = async (status, successMessage) => {
+        buttons.forEach(button => { button.disabled = true; });
         
-        const existingNotification = document.getElementById(`request-${request.id}`);
-        if (existingNotification) return;
-        
-        
-        const fromUser = window.mockUsers.find(user => user.id === request.fromUserId);
-        
-        if (fromUser) {
-            
-            const notification = document.createElement('div');
-            notification.id = `request-${request.id}`;
-            notification.className = 'bg-white rounded-lg shadow-md p-4 transition-all transform animate-notification';
-            notification.innerHTML = `
-                <div class="flex items-start mb-3">
-                    <img src="${fromUser.profileImage || 'assets/profile-placeholder.svg'}" alt="${fromUser.firstName}" class="w-10 h-10 rounded-full mr-3">
-                    <div class="flex-1">
-                        <p class="font-medium">${fromUser.firstName} ${fromUser.lastName}</p>
-                        <p class="text-sm text-gray-600">Wants to connect with you</p>
-                    </div>
-                    <button class="close-notification text-gray-400 hover:text-gray-600">
-                        <i class="fas fa-times"></i>
-                    </button>
-                </div>
-                <div class="flex space-x-2">
-                    <button class="accept-request bg-blue-600 text-white px-3 py-1 rounded-md text-sm hover:bg-blue-700 transition">
-                        Accept
-                    </button>
-                    <button class="decline-request bg-gray-200 text-gray-800 px-3 py-1 rounded-md text-sm hover:bg-gray-300 transition">
-                        Decline
-                    </button>
-                </div>
-            `;
-            
-            
-            notificationsContainer.appendChild(notification);
-            
-            
-            notification.querySelector('.close-notification').addEventListener('click', function() {
-                notification.remove();
-            });
-            
-            notification.querySelector('.accept-request').addEventListener('click', function() {
-                if (window.socketClient && window.socketClient.connected) {
-                    window.socketClient.acceptConnectionRequest(request.id, currentUser.id);
-                } else {
-                    window.sharedData.acceptConnectionRequest(request.id);
-                }
-                notification.remove();
-                showNotification(`You are now connected with ${fromUser.firstName}`, 'success');
-            });
-            
-            notification.querySelector('.decline-request').addEventListener('click', function() {
-                if (window.socketClient && window.socketClient.connected) {
-                    window.socketClient.declineConnectionRequest(request.id, currentUser.id);
-                } else {
-                    window.sharedData.declineConnectionRequest(request.id);
-                }
-                notification.remove();
-                showNotification(`Request from ${fromUser.firstName} declined`, 'info');
-            });
+        try {
+            await callApi(`/api/mentorships/requests/${request._id}`, { method: 'PUT', body: { status } });
+            showNotification(successMessage, 'success');
+        } catch (error) {
+            showNotification(error.message, 'error');
+            buttons.forEach(button => { button.disabled = false; });
         }
+        
+        // Reload even after an error, since the request may have been answered in another tab
+        loadMentorshipRequests(currentUser);
+        loadMentees();
+    };
+    
+    card.querySelector('.accept-request').addEventListener('click', () => {
+        answer('accepted', `You are now mentoring ${studentName}`);
     });
+    card.querySelector('.decline-request').addEventListener('click', () => {
+        answer('declined', `You declined ${studentName}'s request`);
+    });
+    
+    return card;
 }
 
 
@@ -852,15 +851,55 @@ function fetchMenteeRecommendations(user) {
             }
             
             
-            const mentorCards = document.querySelectorAll('#mentors-content .grid > div');
-            for (let i = 0; i < mentorCards.length; i++) {
-                const nameElem = mentorCards[i].querySelector('h3');
-                if (nameElem && (nameElem.textContent.includes(user.firstName) && nameElem.textContent.includes(user.lastName))) {
-                    mentorCards[i].remove();
-                }
-            }
+            // Replace the sample mentor cards with the mentor's real mentees
+            mentorsContent.querySelector('.grid').replaceChildren();
+            document.getElementById('more-recommendations').classList.add('hidden');
+            loadMentees();
         }
     }
+}
+
+
+async function loadMentees() {
+    const menteeContainer = document.querySelector('#mentors-content .grid');
+    
+    try {
+        const { mentees } = await callApi('/api/mentorships/mentees');
+        
+        if (mentees.length === 0) {
+            menteeContainer.innerHTML = '<p class="col-span-full text-center py-8 text-gray-600">No mentees yet. Students appear here once you accept their request.</p>';
+        } else {
+            menteeContainer.replaceChildren(...mentees.map(createMenteeCard));
+        }
+    } catch (error) {
+        console.error('Error loading mentees:', error);
+        menteeContainer.innerHTML = `<p class="col-span-full text-center py-8 text-gray-600">Could not load your mentees. ${escapeHtml(error.message)}</p>`;
+    }
+}
+
+
+// Build a card for one of a mentor's students. Profile text is escaped because users write it themselves.
+function createMenteeCard(mentee) {
+    const card = document.createElement('div');
+    card.className = 'bg-white rounded-xl shadow-sm p-6 hover:shadow-md transition-shadow';
+    card.setAttribute('data-user-id', mentee._id);
+    
+    card.innerHTML = `
+        <div class="flex items-center mb-4">
+            <img src="assets/profile-placeholder.svg" alt="" class="w-14 h-14 rounded-full mr-4 flex-shrink-0">
+            <div class="min-w-0 break-words">
+                <h3 class="font-semibold text-lg">${escapeHtml(`${mentee.firstName} ${mentee.lastName}`)}</h3>
+                <p class="text-gray-600">${escapeHtml([mentee.title, `${mentee.branch} ${mentee.batch}`].filter(Boolean).join(', '))}</p>
+            </div>
+        </div>
+        <p class="text-gray-600 text-sm mb-4 break-words">${escapeHtml(mentee.bio || 'This student has not added a bio yet.')}</p>
+        <div class="flex justify-end space-x-2">
+            <a href="chat.html?userId=${encodeURIComponent(mentee._id)}" class="px-3 py-1 border border-blue-600 text-blue-600 rounded-md hover:bg-blue-50">Message</a>
+            <a href="profile.html?id=${encodeURIComponent(mentee._id)}" class="px-3 py-1 bg-blue-600 text-white rounded-md hover:bg-blue-700">View Profile</a>
+        </div>
+    `;
+    
+    return card;
 }
 
 

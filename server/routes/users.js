@@ -238,57 +238,6 @@ router.get('/mentors', auth, async (req, res) => {
     }
 });
 
-// @route   POST api/users/connect/:id
-// @desc    Send connection request to a mentor
-// @access  Private
-router.post('/connect/:id', auth, async (req, res) => {
-    try {
-        const user = await User.findById(req.user.id);
-        const mentor = await User.findById(req.params.id);
-        
-        if (!user || !mentor) {
-            return res.status(404).json({
-                success: false,
-                message: 'User or mentor not found'
-            });
-        }
-        
-        if (mentor.userType !== 'mentor') {
-            return res.status(400).json({
-                success: false,
-                message: 'Can only connect with mentors'
-            });
-        }
-        
-        // Check if already connected
-        if (user.mentors.includes(req.params.id)) {
-            return res.status(400).json({
-                success: false,
-                message: 'Already connected with this mentor'
-            });
-        }
-        
-        // In a real app, this would send a connection request
-        // For this prototype, we'll auto-accept
-        user.mentors.push(req.params.id);
-        await user.save();
-        
-        mentor.mentees.push(req.user.id);
-        await mentor.save();
-        
-        res.json({
-            success: true,
-            message: 'Connected with mentor successfully'
-        });
-    } catch (err) {
-        console.error(err.message);
-        res.status(500).json({
-            success: false,
-            message: 'Server error'
-        });
-    }
-});
-
 // @route   GET api/users/leaderboard
 // @desc    Get user leaderboard
 // @access  Private

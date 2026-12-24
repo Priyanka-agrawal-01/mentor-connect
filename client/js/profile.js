@@ -302,7 +302,6 @@ function renderProfileData(user) {
 function setupProfileUI(isOwnProfile) {
     const editProfileBtn = document.getElementById('edit-profile-btn');
     const messageUserBtn = document.getElementById('message-user-btn');
-    const requestMentorshipBtn = document.getElementById('request-mentorship-btn');
     const onlineStatus = document.getElementById('online-status');
     
     if (isOwnProfile) {
@@ -326,16 +325,45 @@ function setupProfileUI(isOwnProfile) {
             });
         }
         
-        // Only show mentorship request button if user is available as mentor
-        if (requestMentorshipBtn && profileUser.availableForMentorship) {
-            requestMentorshipBtn.classList.remove('hidden');
-        }
+        showMentorshipStatus();
         
         // Show online status if user is online
         if (onlineStatus && profileUser.isOnline) {
             onlineStatus.classList.remove('hidden');
         }
     }
+}
+
+// Let a student request mentorship from this mentor, or show that they already have
+async function showMentorshipStatus() {
+    if (currentUser.userType !== 'student' || profileUser.userType !== 'mentor') return;
+
+    try {
+        const response = await axios.get(`/api/mentorships/status/${profileUser._id}`);
+        renderMentorshipButton(response.data.status);
+    } catch (error) {
+        console.error('Error loading mentorship status:', error);
+    }
+}
+
+function renderMentorshipButton(status) {
+    const button = document.getElementById('request-mentorship-btn');
+    const labels = {
+        none: { icon: 'fa-user-plus', text: 'Request Mentorship' },
+        pending: { icon: 'fa-clock', text: 'Request Sent' },
+        connected: { icon: 'fa-user-check', text: 'Your Mentor' }
+    };
+    const { icon, text } = labels[status];
+    const canRequest = status === 'none';
+
+    button.innerHTML = `<i class="fas ${icon} mr-2"></i> ${text}`;
+    button.disabled = !canRequest;
+    button.classList.toggle('hover:bg-green-700', canRequest);
+    button.classList.toggle('opacity-75', !canRequest);
+    button.classList.toggle('cursor-default', !canRequest);
+
+    // New requests are only possible while the mentor is available
+    button.classList.toggle('hidden', canRequest && !profileUser.availableForMentorship);
 }
 
 // Render the match score
@@ -422,8 +450,12 @@ async function sendMentorshipRequest() {
         duration: document.getElementById('mentorship-duration').value
     };
     
+    const submitButton = document.querySelector('#mentorship-request-form button[type="submit"]');
+    submitButton.disabled = true;
+
     try {
         await axios.post('/api/mentorships/requests', mentorshipRequest);
+        renderMentorshipButton('pending');
         
         // Close modal
         document.getElementById('mentorship-request-modal').classList.add('hidden');
@@ -431,10 +463,12 @@ async function sendMentorshipRequest() {
         // Reset form
         document.getElementById('mentorship-request-form').reset();
         
-        showToast('Mentorship request sent successfully!', 'success');
+        showToast('Request sent! You will be connected if the mentor accepts it.', 'success');
     } catch (error) {
         console.error('Error sending mentorship request:', error);
         showToast(error.response?.data?.message || 'Error sending mentorship request. Please try again.', 'error');
+    } finally {
+        submitButton.disabled = false;
     }
 }
 

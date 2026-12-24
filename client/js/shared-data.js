@@ -130,54 +130,6 @@ function sendConnectionRequest(fromUserId, toUserId) {
     return true;
 }
 
-// Get connection requests for user
-function getConnectionRequests(userId) {
-    if (!userId) return [];
-    
-    const requests = JSON.parse(localStorage.getItem('mentorConnect_connectionRequests') || '[]');
-    return requests.filter(req => req.toUserId === userId && req.status === 'pending');
-}
-
-// Accept connection request
-function acceptConnectionRequest(requestId, userId) {
-    if (!requestId) return false;
-    
-    // Try to accept via socket first
-    if (window.socketClient && window.socketClient.connected) {
-        return window.socketClient.acceptConnectionRequest(requestId, userId);
-    }
-    
-    // Fallback to localStorage
-    const requests = JSON.parse(localStorage.getItem('mentorConnect_connectionRequests') || '[]');
-    const requestIndex = requests.findIndex(req => req.id === requestId);
-    
-    if (requestIndex === -1) return false;
-    
-    requests[requestIndex].status = 'accepted';
-    localStorage.setItem('mentorConnect_connectionRequests', JSON.stringify(requests));
-    return true;
-}
-
-// Decline connection request
-function declineConnectionRequest(requestId, userId) {
-    if (!requestId) return false;
-    
-    // Try to decline via socket first
-    if (window.socketClient && window.socketClient.connected) {
-        return window.socketClient.declineConnectionRequest(requestId, userId);
-    }
-    
-    // Fallback to localStorage
-    const requests = JSON.parse(localStorage.getItem('mentorConnect_connectionRequests') || '[]');
-    const requestIndex = requests.findIndex(req => req.id === requestId);
-    
-    if (requestIndex === -1) return false;
-    
-    requests[requestIndex].status = 'declined';
-    localStorage.setItem('mentorConnect_connectionRequests', JSON.stringify(requests));
-    return true;
-}
-
 // Send chat message
 function sendChatMessage(fromUserId, toUserId, message) {
     if (!fromUserId || !toUserId || !message) return false;
@@ -394,9 +346,6 @@ window.sharedData = {
     setUserInactive,
     getActiveUsers,
     sendConnectionRequest,
-    getConnectionRequests,
-    acceptConnectionRequest,
-    declineConnectionRequest,
     sendChatMessage,
     getChatMessages,
     markMessagesAsRead,

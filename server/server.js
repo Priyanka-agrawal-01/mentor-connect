@@ -61,6 +61,7 @@ connectDB()
 // Initialize Socket.io with explicit logging
 console.log('Initializing Socket.io server...');
 const io = createSocketServer(server);
+app.set('io', io); // Lets routes send live updates
 console.log('Socket.io server initialized');
 
 // API Routes

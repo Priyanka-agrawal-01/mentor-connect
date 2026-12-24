@@ -7,6 +7,7 @@ const User = require('../models/User');
 const Goal = require('../models/Goal');
 const Conversation = require('../models/Conversation');
 const Message = require('../models/Message');
+const MentorshipRequest = require('../models/MentorshipRequest');
 const { matchUserWithMentors } = require('../utils/ai-helpers');
 const { PUBLIC_PROFILE_FIELDS } = require('../utils/user-fields');
 
@@ -44,53 +45,76 @@ async function loadMentorshipPair(studentId, mentorId) {
 }
 
 /**
- * Connect a student with a mentor
- * In a real app, this would wait for the mentor to accept; for the prototype it is accepted straight away
+ * Connect a student with a mentor who has accepted their request
+ * @param {String} studentId - ID of the student
+ * @param {String} mentorId - ID of the mentor
  */
-async function connectStudentWithMentor(student, mentor) {
-    student.mentors.push(mentor._id);
-    await student.save();
-
-    mentor.mentees.push(student._id);
-    await mentor.save();
+async function connectStudentWithMentor(studentId, mentorId) {
+    // $addToSet never lists the same person twice
+    await User.updateOne({ _id: studentId }, { $addToSet: { mentors: mentorId } });
+    await User.updateOne({ _id: mentorId }, { $addToSet: { mentees: studentId } });
 }
 
 /**
- * Send a student's mentorship request note to the mentor as a chat message
- * @param {Object} student - Student user document
- * @param {Object} mentor - Mentor user document
+ * Send a chat message about a mentorship request, and show it live in any tabs the two users have open.
+ * The request itself is already saved, so a failure here is logged rather than reported to the user.
+ * @param {Object} io - Socket.IO server
+ * @param {Object} sender - User document of the sender
+ * @param {Object} recipient - User document of the recipient
  * @param {String} content - Message text
  */
-async function sendMentorshipNote(student, mentor, content) {
-    // Reuse their one-on-one conversation if they already have one
-    let conversation = await Conversation.findOne({
-        isGroupChat: false,
-        participants: { $all: [student._id, mentor._id] }
-    });
-
-    if (!conversation) {
-        conversation = new Conversation({
-            participants: [student._id, mentor._id]
+async function sendChatNote(io, sender, recipient, content) {
+    try {
+        // Reuse their one-on-one conversation if they already have one
+        let conversation = await Conversation.findOne({
+            isGroupChat: false,
+            participants: { $all: [sender._id, recipient._id] }
         });
+
+        if (!conversation) {
+            conversation = new Conversation({
+                participants: [sender._id, recipient._id]
+            });
+            await conversation.save();
+
+            await User.updateMany(
+                { _id: { $in: conversation.participants } },
+                { $push: { conversations: conversation._id } }
+            );
+        }
+
+        const note = new Message({
+            conversation: conversation._id,
+            sender: sender._id,
+            content
+        });
+        await note.save();
+
+        conversation.lastMessage = note._id;
+        const recipientKey = recipient._id.toString();
+        conversation.unreadCounts.set(recipientKey, (conversation.unreadCounts.get(recipientKey) || 0) + 1);
         await conversation.save();
 
-        await User.updateMany(
-            { _id: { $in: conversation.participants } },
-            { $push: { conversations: conversation._id } }
-        );
+        [sender, recipient].forEach(user => {
+            io.to(`user:${user._id}`).emit('new-message', {
+                conversationId: conversation._id,
+                message: {
+                    _id: note._id,
+                    content: note.content,
+                    sender: {
+                        _id: sender._id,
+                        firstName: sender.firstName,
+                        lastName: sender.lastName,
+                        profileImage: sender.profileImage
+                    },
+                    timestamp: note.timestamp,
+                    isRead: user === sender
+                }
+            });
+        });
+    } catch (err) {
+        console.error('Error sending mentorship chat note:', err.message);
     }
-
-    const note = new Message({
-        conversation: conversation._id,
-        sender: student._id,
-        content
-    });
-    await note.save();
-
-    conversation.lastMessage = note._id;
-    const mentorKey = mentor._id.toString();
-    conversation.unreadCounts.set(mentorKey, (conversation.unreadCounts.get(mentorKey) || 0) + 1);
-    await conversation.save();
 }
 
 // @route   GET api/mentorships/mentors
@@ -171,25 +195,68 @@ router.get('/mentees', auth, async (req, res) => {
     }
 });
 
-// @route   POST api/mentorships/request/:id
-// @desc    Request mentorship from a mentor
+// @route   GET api/mentorships/requests
+// @desc    Get the requests waiting for a mentor's answer
 // @access  Private
-router.post('/request/:id', auth, async (req, res) => {
+router.get('/requests', auth, async (req, res) => {
     try {
-        const pair = await loadMentorshipPair(req.user.id, req.params.id);
+        const user = await User.findById(req.user.id);
 
-        if (!pair.student) {
-            return res.status(pair.status).json({
+        if (!user) {
+            return res.status(404).json({
                 success: false,
-                message: pair.message
+                message: 'User not found'
             });
         }
 
-        await connectStudentWithMentor(pair.student, pair.mentor);
+        if (user.userType !== 'mentor') {
+            return res.status(400).json({
+                success: false,
+                message: 'Only mentors can view mentorship requests'
+            });
+        }
+
+        const requests = await MentorshipRequest.find({ mentor: user._id, status: 'pending' })
+            .sort({ createdAt: -1 })
+            .populate('student', 'firstName lastName profileImage title batch branch');
 
         res.json({
             success: true,
-            message: 'Mentorship connection established'
+            requests: requests.filter(request => request.student) // Skip students whose account is gone
+        });
+    } catch (err) {
+        console.error(err.message);
+        res.status(500).json({
+            success: false,
+            message: 'Server error'
+        });
+    }
+});
+
+// @route   GET api/mentorships/status/:mentorId
+// @desc    Get where you stand with a mentor: "connected", "pending" or "none"
+// @access  Private
+router.get('/status/:mentorId', auth, async (req, res) => {
+    try {
+        const { mentorId } = req.params;
+
+        if (!mongoose.isObjectIdOrHexString(mentorId)) {
+            return res.status(404).json({
+                success: false,
+                message: 'User not found'
+            });
+        }
+
+        let status = 'none';
+        if (await User.exists({ _id: req.user.id, mentors: mentorId })) {
+            status = 'connected';
+        } else if (await MentorshipRequest.exists({ student: req.user.id, mentor: mentorId, status: 'pending' })) {
+            status = 'pending';
+        }
+
+        res.json({
+            success: true,
+            status
         });
     } catch (err) {
         console.error(err.message);
@@ -201,7 +268,8 @@ router.post('/request/:id', auth, async (req, res) => {
 });
 
 // @route   POST api/mentorships/requests
-// @desc    Request mentorship from a mentor's profile page; the student's note is sent to the mentor in chat
+// @desc    Request mentorship from a mentor's profile page. They are connected once the mentor accepts;
+//          the student's note is also sent to the mentor in chat
 // @access  Private
 router.post('/requests', auth, async (req, res) => {
     try {
@@ -244,18 +312,97 @@ router.post('/requests', auth, async (req, res) => {
             });
         }
 
-        await sendMentorshipNote(pair.student, pair.mentor, [
+        try {
+            await MentorshipRequest.create({
+                student: pair.student._id,
+                mentor: pair.mentor._id,
+                message,
+                goals,
+                duration
+            });
+        } catch (err) {
+            // The unique index allows one unanswered request per mentor
+            if (err.code === 11000) {
+                return res.status(400).json({
+                    success: false,
+                    message: 'You have already sent this mentor a request. Please wait for their answer.'
+                });
+            }
+            throw err;
+        }
+
+        const io = req.app.get('io');
+        io.to(`user:${pair.mentor._id}`).emit('connection-request');
+
+        await sendChatNote(io, pair.student, pair.mentor, [
             'Mentorship request',
             message.trim(),
             `My goals: ${goals.trim()}`,
             `Expected duration: ${duration}`
         ].join('\n\n'));
 
-        await connectStudentWithMentor(pair.student, pair.mentor);
-
         res.json({
             success: true,
             message: 'Mentorship request sent'
+        });
+    } catch (err) {
+        console.error(err.message);
+        res.status(500).json({
+            success: false,
+            message: 'Server error'
+        });
+    }
+});
+
+// @route   PUT api/mentorships/requests/:id
+// @desc    Accept or decline a mentorship request. Only the mentor it was sent to can answer it.
+// @access  Private
+router.put('/requests/:id', auth, async (req, res) => {
+    try {
+        const { status } = req.body;
+
+        if (!['accepted', 'declined'].includes(status)) {
+            return res.status(400).json({
+                success: false,
+                message: 'Status must be "accepted" or "declined"'
+            });
+        }
+
+        // Looking for a pending request means it can only be answered once, even from two tabs
+        const request = mongoose.isObjectIdOrHexString(req.params.id) && await MentorshipRequest.findOneAndUpdate(
+            { _id: req.params.id, mentor: req.user.id, status: 'pending' },
+            { status, respondedAt: new Date() },
+            { new: true }
+        );
+
+        if (!request) {
+            return res.status(404).json({
+                success: false,
+                message: 'This request was not found or has already been answered'
+            });
+        }
+
+        if (status === 'accepted') {
+            try {
+                await connectStudentWithMentor(request.student, request.mentor);
+            } catch (err) {
+                // Put the request back so the mentor can try again
+                request.status = 'pending';
+                request.respondedAt = undefined;
+                await request.save();
+                throw err;
+            }
+        }
+
+        const student = await User.findById(request.student);
+        const mentor = await User.findById(request.mentor);
+        if (student && mentor) {
+            await sendChatNote(req.app.get('io'), mentor, student, `Mentorship request ${status}`);
+        }
+
+        res.json({
+            success: true,
+            message: `Mentorship request ${status}`
         });
     } catch (err) {
         console.error(err.message);
