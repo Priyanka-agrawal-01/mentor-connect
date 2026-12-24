@@ -6,7 +6,7 @@ const cors = require('cors');
 const morgan = require('morgan');
 const path = require('path');
 const dotenv = require('dotenv');
-const { connectDB } = require('./utils/database');
+const { connectDB, mongoose } = require('./utils/database');
 const createSocketServer = require('./socket');
 
 // Import routes
@@ -74,7 +74,11 @@ app.use('/api/badges', badgeRoutes);
 app.use('/api/communities', communityRoutes);
 app.use('/api/search', searchRoutes);
 
+// The host checks this to decide whether the app is working, which it isn't without its database
 app.get('/api/health', (req, res) => {
+  if (mongoose.connection.readyState !== mongoose.ConnectionStates.connected) {
+    return res.status(503).json({ status: 'error', message: 'Database is not connected' });
+  }
   res.status(200).json({ status: 'ok', message: 'MentorConnect API is running' });
 });
 

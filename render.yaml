@@ -1,0 +1,17 @@
+# Settings for hosting the app on Render. The steps are in README.md under "Deploying to Render".
+services:
+  - type: web
+    name: mentor-connect
+    runtime: node
+    plan: free
+    region: singapore # The closest Render region to the MongoDB Atlas cluster
+    buildCommand: npm ci --prefix server --omit=dev
+    startCommand: node server/server.js
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: JWT_SECRET
+        generateValue: true # Render creates a random secret and keeps it
+      - key: MONGODB_URI
+        sync: false # Never written here; Render asks for it when you create the Blueprint
