@@ -1,13 +1,10 @@
 
 
-document.addEventListener('DOMContentLoaded', function() {
-    const script = document.createElement('script');
-    script.src = 'js/shared-data.js';
-    script.onload = function() {
-        initializeDashboard();
-    };
-    document.head.appendChild(script);
-});
+document.addEventListener('DOMContentLoaded', initializeDashboard);
+
+// The logged-in user's mentors or mentees, and the IDs of everyone online
+let connections = [];
+const onlineUserIds = new Set();
 
 function initializeDashboard() {
     const currentUser = JSON.parse(sessionStorage.getItem('currentUser') || '{}');
@@ -16,40 +13,29 @@ function initializeDashboard() {
         return;
     }
 
-    if (window.socketClient) {
-        window.socketClient.connect(currentUser.id);
-        
-        window.socketClient.on('user-status-change', (data) => {
-            updateActiveUsers(currentUser);
-        });
-        
-        window.socketClient.on('connection-request', () => {
-            loadMentorshipRequests(currentUser);
-            showNotification('You have a new mentorship request', 'info');
-        });
-        
-        // Pick up requests that arrived while this page was disconnected
-        window.socketClient.on('connect', () => {
-            loadMentorshipRequests(currentUser);
-        });
-        
-        window.socketClient.on('online-users-status', (data) => {
-            updateUserStatuses(data);
-        });
-    } else {
-        window.sharedData.setUserActive(currentUser);
-        
-        setInterval(function() {
-            window.sharedData.setUserActive(currentUser);
-        }, 60000); 
-    }
+    window.socketClient.connect(currentUser.id);
+    
+    // Runs on the first connection and every reconnection, to pick up anything missed while offline
+    window.socketClient.on('connect', () => {
+        loadMentorshipRequests(currentUser);
+        requestOnlineStatuses();
+    });
+    
+    window.socketClient.on('connection-request', () => {
+        loadMentorshipRequests(currentUser);
+        showNotification('You have a new mentorship request', 'info');
+    });
+    
+    window.socketClient.on('online-users-status', (statuses) => {
+        Object.entries(statuses).forEach(([userId, status]) => setOnline(userId, status === 'online'));
+    });
+    
+    window.socketClient.on('user-status-change', (data) => {
+        setOnline(data.userId, data.status === 'online');
+    });
     
     window.addEventListener('beforeunload', function() {
-        if (window.socketClient && window.socketClient.connected) {
-            window.socketClient.disconnect();
-        } else {
-            window.sharedData.setUserInactive(currentUser.id);
-        }
+        window.socketClient.disconnect();
     });
 
     initializeTabs();
@@ -62,17 +48,9 @@ function initializeDashboard() {
     
     loadPersonalizedContent(currentUser);
     
-    setupActiveUsersDisplay(currentUser);
-    
     loadMentorshipRequests(currentUser);
     
-    setInterval(function() {
-        updateActiveUsers(currentUser);
-    }, 10000); 
-    
     setupLogoutFunctionality();
-    
-    setupMessageButtons();
     
     initializeAiMatchFeature();
     
@@ -108,15 +86,6 @@ function initializeDashboard() {
             document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
             // Add active class to clicked tab
             this.classList.add('active');
-        });
-    });
-
-    // Initialize message buttons
-    const messageButtons = document.querySelectorAll('.bg-blue-600.text-white.rounded-md.hover:bg-blue-700');
-    messageButtons.forEach(btn => {
-        btn.addEventListener('click', function() {
-            const mentorId = this.closest('[data-user-id]').dataset.userId;
-            window.location.href = `chat.html?recipientId=${mentorId}`;
         });
     });
 }
@@ -266,6 +235,10 @@ async function callApi(path, { method = 'GET', body, errorMessage = 'Something w
     });
     const data = await response.json().catch(() => ({}));
     
+    if (response.status === 401) {
+        // The login has expired
+        logout();
+    }
     if (!response.ok || !data.success) {
         throw new Error(data.message || errorMessage);
     }
@@ -292,8 +265,10 @@ async function generateAiMatches(preferences) {
         mentors = mentors.filter(mentor => preferences.branches.includes(mentor.branch));
     }
     
-    if (mentors.length === 0) {
-        mentorContainer.innerHTML = '<div class="col-span-full text-center py-8"><p class="text-gray-600">No mentors match your preferences. Try choosing more branches.</p></div>';
+    if (data.recommendations.length === 0) {
+        mentorContainer.innerHTML = '<p class="col-span-full text-center py-8 text-gray-600">No new mentors to recommend yet. Mentors appear here once they have completed their profiles.</p>';
+    } else if (mentors.length === 0) {
+        mentorContainer.innerHTML = '<p class="col-span-full text-center py-8 text-gray-600">No mentors match your preferences. Try choosing more branches.</p>';
     } else {
         mentorContainer.replaceChildren(...mentors.map(createMentorCard));
     }
@@ -366,51 +341,6 @@ function escapeHtml(value) {
     return element.innerHTML;
 }
 
-function setupMessageButtons() {
-    const messageButtons = document.querySelectorAll('.bg-white.rounded-xl button.border.border-blue-600');
-    
-    messageButtons.forEach(button => {
-        button.addEventListener('click', function(e) {
-            e.preventDefault();
-            
-            const mentorCard = this.closest('.bg-white.rounded-xl');
-            const mentorName = mentorCard.querySelector('h3').textContent;
-            
-            const mentorId = mentorCard.getAttribute('data-user-id');
-            
-            if (mentorId) {
-                sessionStorage.setItem('activeChatMentorId', mentorId);
-                sessionStorage.setItem('activeChatMentorName', mentorName);
-                
-                window.location.href = 'chat.html';
-            } else {
-                showNotification('Could not find mentor details', 'error');
-            }
-        });
-    });
-
-    const connectButtons = document.querySelectorAll('.bg-white.rounded-xl .space-x-2 button.bg-blue-600');
-    console.log('Found connect buttons:', connectButtons.length);
-    
-    connectButtons.forEach(button => {
-        button.addEventListener('click', function(e) {
-            e.preventDefault();
-            console.log('Connect button clicked');
-            
-            const mentorCard = this.closest('.bg-white.rounded-xl');
-            const mentorName = mentorCard.querySelector('h3').textContent;
-            
-            const mentorId = mentorCard.getAttribute('data-user-id');
-            
-            showNotification(`Connection request sent to ${mentorName}`, 'success');
-            
-            this.textContent = 'Pending';
-            this.classList.remove('bg-blue-600', 'hover:bg-blue-700');
-            this.classList.add('bg-gray-400', 'cursor-not-allowed');
-            this.disabled = true;
-        });
-    });
-}
 
 function setupLogoutFunctionality() {
     const logoutBtn = document.getElementById('logout-button');
@@ -582,131 +512,56 @@ function initializeMobileMenu() {
 }
 
 
-function setupActiveUsersDisplay(currentUser) {
-    
-    let activeUsersSection = document.getElementById('active-users-section');
-    
-    if (!activeUsersSection) {
-        const mainContent = document.querySelector('main');
-        
-        if (mainContent) {
-            activeUsersSection = document.createElement('div');
-            activeUsersSection.id = 'active-users-section';
-            activeUsersSection.className = 'fixed right-4 top-20 bg-white rounded-lg shadow-md p-4 w-64 z-10';
-            activeUsersSection.innerHTML = `
-                <h3 class="text-lg font-semibold mb-2">Active Users <span id="active-users-count" class="bg-green-500 text-white text-xs px-2 py-1 rounded-full ml-2">0</span></h3>
-                <div id="active-users-list" class="space-y-3 max-h-80 overflow-y-auto"></div>
-            `;
-            mainContent.appendChild(activeUsersSection);
-        }
-    }
-    
-    
-    updateActiveUsers(currentUser);
+// Set the people shown in the Active Users menu: a student's mentors, or a mentor's mentees
+function setConnections(people) {
+    connections = people;
+    renderActiveUsers();
+    requestOnlineStatuses();
 }
 
 
-function updateActiveUsers(currentUser) {
-    const activeUsersList = document.getElementById('active-users-list');
-    const activeUsersCount = document.getElementById('active-users-count');
-    const activeUsersBadge = document.getElementById('active-users-badge');
-    
-    if (!activeUsersList || !activeUsersCount || !activeUsersBadge) return;
-    
-    
-    let activeUsers = {};
-    
-    if (window.socketClient && window.socketClient.connected) {
-        
-        window.socketClient.getOnlineUsers();
-        
-        
-        activeUsers = window.sharedData.getActiveUsers();
+// Ask the server which connections are online; the answer arrives as an 'online-users-status' event
+function requestOnlineStatuses() {
+    if (connections.length > 0) {
+        window.socketClient.getUserStatuses(connections.map(person => person._id));
+    }
+}
+
+
+function setOnline(userId, isOnline) {
+    if (isOnline) {
+        onlineUserIds.add(userId);
     } else {
-        
-        activeUsers = window.sharedData.getActiveUsers();
+        onlineUserIds.delete(userId);
     }
-    
-    
-    const filteredUsers = { ...activeUsers };
-    delete filteredUsers[currentUser.id];
-    
-    
-    
-    if (Object.keys(filteredUsers).length === 0) {
-        
-        filteredUsers['user002'] = {
-            id: 'user002',
-            firstName: 'Aditya',
-            lastName: 'Agarwal',
-            userType: 'mentor',
-            profileImage: 'assets/mentor-2.svg',
-            status: 'online'
-        };
-    }
-    
-    
-    const userCount = Object.keys(filteredUsers).length;
-    activeUsersCount.textContent = userCount;
-    activeUsersBadge.textContent = userCount;
-    
-    
-    if (userCount === 0) {
-        activeUsersList.innerHTML = '<p class="text-gray-500 text-sm">No other users online</p>';
-        return;
-    }
-    
-    
-    let html = '';
-    Object.values(filteredUsers).forEach(user => {
-        html += `
-            <div class="flex items-center">
-                <div class="relative">
-                    <img src="${user.profileImage || 'assets/profile-placeholder.svg'}" alt="${user.firstName}" class="w-10 h-10 rounded-full">
-                    <span class="absolute bottom-0 right-0 w-3 h-3 bg-green-500 rounded-full border-2 border-white"></span>
-                </div>
-                <div class="ml-3">
-                    <p class="text-sm font-medium">${user.firstName} ${user.lastName}</p>
-                    <p class="text-xs text-gray-500">${user.userType === 'mentor' ? 'Mentor' : 'Student'}</p>
-                </div>
-                <div class="ml-auto">
-                    <button data-user-id="${user.id}" class="message-user-btn text-blue-600 hover:text-blue-800">
-                        <i class="fas fa-comment-dots"></i>
-                    </button>
-                </div>
-            </div>
-        `;
-    });
-    
-    activeUsersList.innerHTML = html;
-    
-    
-    const messageButtons = activeUsersList.querySelectorAll('.message-user-btn');
-    messageButtons.forEach(button => {
-        button.addEventListener('click', function() {
-            const userId = this.getAttribute('data-user-id');
-            
-            window.location.href = `chat.html?userId=${userId}`;
-        });
-    });
+    renderActiveUsers();
 }
 
 
-function updateUserStatuses(statuses) {
-    if (!statuses) return;
+// List the connections who are online. Names are escaped because users write them themselves.
+function renderActiveUsers() {
+    const onlineConnections = connections.filter(person => onlineUserIds.has(person._id));
+    const badge = document.getElementById('active-users-badge');
     
+    document.getElementById('active-users-count').textContent = onlineConnections.length;
+    badge.textContent = onlineConnections.length;
+    badge.classList.toggle('hidden', onlineConnections.length === 0);
     
-    for (const userId in statuses) {
-        if (statuses[userId] === true) {
-            
-            const user = window.mockUsers.find(u => u.id === userId);
-            if (user) {
-                window.sharedData.setUserActive(user);
-            }
-        } else {
-            window.sharedData.setUserInactive(userId);
-        }
-    }
+    document.getElementById('active-users-list').innerHTML = onlineConnections.map(person => `
+        <div class="flex items-center">
+            <div class="relative flex-shrink-0">
+                <img src="assets/profile-placeholder.svg" alt="" class="w-10 h-10 rounded-full">
+                <span class="absolute bottom-0 right-0 w-3 h-3 bg-green-500 rounded-full border-2 border-white"></span>
+            </div>
+            <div class="ml-3 min-w-0 break-words">
+                <p class="text-sm font-medium">${escapeHtml(`${person.firstName} ${person.lastName}`)}</p>
+                <p class="text-xs text-gray-500">${person.userType === 'mentor' ? 'Mentor' : 'Student'}</p>
+            </div>
+            <a href="chat.html?userId=${encodeURIComponent(person._id)}" aria-label="Message" class="ml-auto pl-2 text-blue-600 hover:text-blue-800">
+                <i class="fas fa-comment-dots"></i>
+            </a>
+        </div>
+    `).join('') || '<p class="text-gray-500 text-sm">None of your connections are online</p>';
 }
 
 
@@ -793,7 +648,7 @@ function loadPersonalizedContent(user) {
         updateMentorDashboard(user);
     } else {
         fetchMentorRecommendations(user);
-        updateMenteeDashboard(user);
+        loadMentors();
     }
     
     fetchUserBadges(user);
@@ -827,8 +682,14 @@ function updateMentorDashboard(user) {
     }
 }
 
-function updateMenteeDashboard(user) {
-    
+// Load a student's mentors, to show which of them are online
+async function loadMentors() {
+    try {
+        const { mentors } = await callApi('/api/mentorships/mentors');
+        setConnections(mentors);
+    } catch (error) {
+        console.error('Error loading mentors:', error);
+    }
 }
 
 
@@ -851,9 +712,6 @@ function fetchMenteeRecommendations(user) {
             }
             
             
-            // Replace the sample mentor cards with the mentor's real mentees
-            mentorsContent.querySelector('.grid').replaceChildren();
-            document.getElementById('more-recommendations').classList.add('hidden');
             loadMentees();
         }
     }
@@ -865,6 +723,7 @@ async function loadMentees() {
     
     try {
         const { mentees } = await callApi('/api/mentorships/mentees');
+        setConnections(mentees);
         
         if (mentees.length === 0) {
             menteeContainer.innerHTML = '<p class="col-span-full text-center py-8 text-gray-600">No mentees yet. Students appear here once you accept their request.</p>';
@@ -903,126 +762,21 @@ function createMenteeCard(mentee) {
 }
 
 
-function fetchMentorRecommendations(user) {
-    
-    console.log('Fetching mentor recommendations for', user.firstName);
-    
-    
-    if (user.userType === 'mentor') {
-        return;
+// Show a student their recommended mentors, best matches first
+async function fetchMentorRecommendations(user) {
+    const hasMatchDetails = [user.skills, user.interests, user.careerGoals].some(list => list && list.length > 0);
+    if (!hasMatchDetails) {
+        document.querySelector('#mentors-content p').textContent =
+            'Add your skills, interests and career goals to your profile to see how well each mentor matches you';
     }
     
-    
-    const mentorCards = document.querySelectorAll('#mentors-content .grid > div');
-    for (let i = 0; i < mentorCards.length; i++) {
-        const nameElem = mentorCards[i].querySelector('h3');
-        if (nameElem && (nameElem.textContent.includes(user.firstName) && nameElem.textContent.includes(user.lastName))) {
-            mentorCards[i].remove();
-        }
+    try {
+        await generateAiMatches({});
+    } catch (error) {
+        console.error('Error loading recommended mentors:', error);
+        document.querySelector('#mentors-content .grid').innerHTML =
+            `<p class="col-span-full text-center py-8 text-gray-600">Could not load your recommended mentors. ${escapeHtml(error.message)}</p>`;
     }
-    
-    
-    const remainingCards = document.querySelectorAll('#mentors-content .grid > div');
-    
-    
-    if (remainingCards.length > 0 && user.skills && user.interests) {
-        
-        const mentorIds = {
-            'Alex Johnson': 'user_123',
-            'Sarah Wilson': 'user_456',
-            'Michael Brown': 'user_789',
-            'Aditya Sharma': 'user_101112',
-            'Emily Roberts': 'user_131415'
-        };
-        
-        remainingCards.forEach((card, index) => {
-            const matchElement = card.querySelector('.text-green-600');
-            if (matchElement) {
-                
-                const baseMatch = 95 - (index * 5);
-                const personalizedMatch = baseMatch - Math.floor(Math.random() * 5);
-                matchElement.textContent = `${personalizedMatch}% Match`;
-            }
-            
-            
-            const mentorName = card.querySelector('h3').textContent.trim();
-            const mentorId = mentorIds[mentorName] || `user_${Math.floor(Math.random() * 100000)}`;
-            card.setAttribute('data-user-id', mentorId);
-            
-            
-            const skillElements = card.querySelectorAll('.bg-blue-100');
-            if (skillElements.length > 0) {
-                skillElements.forEach(skill => {
-                    if (user.interests.includes(skill.textContent.trim())) {
-                        skill.classList.remove('bg-blue-100', 'text-blue-800');
-                        skill.classList.add('bg-green-100', 'text-green-800');
-                    }
-                });
-            }
-            
-            
-            const connectButton = card.querySelector('button.bg-blue-600, button.bg-blue-500');
-            if (connectButton) {
-                connectButton.addEventListener('click', function() {
-                    const cardElement = this.closest('div.rounded-xl');
-                    const mentorName = cardElement.querySelector('h3').textContent.trim();
-                    const mentorId = cardElement.getAttribute('data-user-id');
-                    
-                    if (mentorId) {
-                        console.log(`Sending connection request to: ${mentorName} with ID: ${mentorId}`);
-                        
-                        const success = window.sharedData.sendConnectionRequest(user.id, mentorId);
-                        
-                        if (success) {
-                            
-                            showNotification(`Connection request sent to ${mentorName}`, 'success');
-                            this.textContent = 'Pending';
-                            this.classList.remove('bg-blue-600', 'bg-blue-500', 'hover:bg-blue-700');
-                            this.classList.add('bg-gray-500', 'hover:bg-gray-600');
-                            this.disabled = true;
-                        } else {
-                            showNotification('You already sent a request to this mentor', 'warning');
-                        }
-                    } else {
-                        showNotification('Could not find this mentor in the system', 'error');
-                    }
-                });
-            }
-            
-            
-            const messageButton = card.querySelector('button.border-blue-600, button.border-blue-500');
-            if (messageButton) {
-                messageButton.addEventListener('click', function() {
-                    const mentorName = this.closest('div.rounded-xl').querySelector('h3').textContent.trim();
-                    const mentorId = this.closest('div.rounded-xl').getAttribute('data-user-id');
-                    
-                    if (mentorId) {
-                        
-                        window.location.href = `chat.html?userId=${mentorId}`;
-                    } else {
-                        showNotification('Could not find this mentor in the system', 'error');
-                    }
-                });
-            }
-        });
-    }
-}
-
-
-function getMentorIdByName(fullName) {
-    if (!window.mockUsers) return null;
-    
-    
-    fullName = fullName.trim();
-    
-    for (const user of window.mockUsers) {
-        const userName = `${user.firstName} ${user.lastName}`;
-        if (userName === fullName) {
-            return user.id;
-        }
-    }
-    
-    return null;
 }
 
 

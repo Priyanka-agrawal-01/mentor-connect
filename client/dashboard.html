@@ -40,14 +40,14 @@
                         <button type="button" id="active-users-toggle" class="p-1 text-gray-400 bg-white rounded-full hover:text-gray-500 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500">
                             <span class="sr-only">View active users</span>
                             <i class="fas fa-users"></i>
-                            <span id="active-users-badge" class="absolute -top-1 -right-1 bg-green-500 text-white text-xs rounded-full h-4 w-4 flex items-center justify-center">1</span>
+                            <span id="active-users-badge" class="hidden absolute -top-1 -right-1 bg-green-500 text-white text-xs rounded-full h-4 w-4 flex items-center justify-center">0</span>
                         </button>
                         
                         
                         <div id="active-users-section" class="hidden origin-top-right absolute right-0 mt-2 bg-white rounded-lg shadow-md p-4 w-64 z-10">
-                            <h3 class="text-lg font-semibold mb-2">Active Users <span id="active-users-count" class="bg-green-500 text-white text-xs px-2 py-1 rounded-full ml-2">1</span></h3>
+                            <h3 class="text-lg font-semibold mb-2">Active Users <span id="active-users-count" class="bg-green-500 text-white text-xs px-2 py-1 rounded-full ml-2">0</span></h3>
                             <div id="active-users-list" class="space-y-3 max-h-80 overflow-y-auto">
-                                <p class="text-gray-500 text-sm">No other users online</p>
+                                <p class="text-gray-500 text-sm">Checking who is online...</p>
                             </div>
                         </div>
                     </div>
@@ -170,202 +170,7 @@
             <p class="text-gray-600 mb-6">Based on your skills, interests, and career goals</p>
             
             <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                
-                <div class="bg-white rounded-xl shadow-sm overflow-hidden hover:shadow-md transition-shadow" data-user-id="user001">
-                    <div class="p-6">
-                        <div class="flex items-center mb-4">
-                            <img src="assets/mentor-1.svg" alt="Mentor" class="w-14 h-14 rounded-full mr-4">
-                            <div>
-                                <h3 class="font-semibold text-lg">Priyanka</h3>
-                                <p class="text-gray-600">Software Engineer at Infosys, CSE 2023</p>
-                            </div>
-                        </div>
-                        <div class="flex items-center text-sm text-yellow-500 mb-3">
-                            <i class="fas fa-star"></i>
-                            <i class="fas fa-star"></i>
-                            <i class="fas fa-star"></i>
-                            <i class="fas fa-star"></i>
-                            <i class="fas fa-star-half-alt"></i>
-                            <span class="ml-2 text-gray-600">4.5 (24 reviews)</span>
-                        </div>
-                        <div class="mb-4">
-                            <h4 class="text-sm font-medium mb-2">Skills & Expertise</h4>
-                            <div class="flex flex-wrap gap-2">
-                                <span class="bg-blue-100 text-blue-800 px-2 py-1 rounded-full text-xs">Full Stack</span>
-                                <span class="bg-blue-100 text-blue-800 px-2 py-1 rounded-full text-xs">Java</span>
-                                <span class="bg-blue-100 text-blue-800 px-2 py-1 rounded-full text-xs">React</span>
-                                <span class="bg-blue-100 text-blue-800 px-2 py-1 rounded-full text-xs">CSE</span>
-                            </div>
-                        </div>
-                        <p class="text-gray-600 text-sm mb-4">Full stack developer with expertise in React and Spring Boot. Passionate about mentoring students in web development and system design.</p>
-                        <div class="flex justify-between items-center">
-                            <span class="text-green-600 text-sm font-medium">95% Match</span>
-                            <div class="space-x-2">
-                                <button class="px-3 py-1 border border-blue-600 text-blue-600 rounded-md hover:bg-blue-50">Message</button>
-                                <button class="px-3 py-1 bg-blue-600 text-white rounded-md hover:bg-blue-700">Connect</button>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-                
-                
-                <div class="bg-white rounded-xl shadow-sm overflow-hidden hover:shadow-md transition-shadow" data-user-id="user002">
-                    <div class="p-6">
-                        <div class="flex items-center mb-4">
-                            <img src="assets/mentor-2.svg" alt="Mentor" class="w-14 h-14 rounded-full mr-4">
-                            <div>
-                                <h3 class="font-semibold text-lg">Kishlaya Sinha</h3>
-                                <p class="text-gray-600">Data Scientist at TCS, CSE 2022</p>
-                            </div>
-                        </div>
-                        <div class="flex items-center text-sm text-yellow-500 mb-3">
-                            <i class="fas fa-star"></i>
-                            <i class="fas fa-star"></i>
-                            <i class="fas fa-star"></i>
-                            <i class="fas fa-star"></i>
-                            <i class="fas fa-star"></i>
-                            <span class="ml-2 text-gray-600">5.0 (17 reviews)</span>
-                        </div>
-                        <div class="mb-4">
-                            <h4 class="text-sm font-medium mb-2">Skills & Expertise</h4>
-                            <div class="flex flex-wrap gap-2">
-                                <span class="bg-blue-100 text-blue-800 px-2 py-1 rounded-full text-xs">Machine Learning</span>
-                                <span class="bg-blue-100 text-blue-800 px-2 py-1 rounded-full text-xs">Python</span>
-                                <span class="bg-blue-100 text-blue-800 px-2 py-1 rounded-full text-xs">Data Science</span>
-                                <span class="bg-blue-100 text-blue-800 px-2 py-1 rounded-full text-xs">CSE</span>
-                            </div>
-                        </div>
-                        <p class="text-gray-600 text-sm mb-4">Specializes in machine learning algorithms and natural language processing. Helping students transition into AI and data science careers.</p>
-                        <div class="flex justify-between items-center">
-                            <span class="text-green-600 text-sm font-medium">87% Match</span>
-                            <div class="space-x-2">
-                                <button class="px-3 py-1 border border-blue-600 text-blue-600 rounded-md hover:bg-blue-50">Message</button>
-                                <button class="px-3 py-1 bg-blue-600 text-white rounded-md hover:bg-blue-700">Connect</button>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-                
-                
-                <div class="bg-white rounded-xl shadow-sm overflow-hidden hover:shadow-md transition-shadow" data-user-id="user003">
-                    <div class="p-6">
-                        <div class="flex items-center mb-4">
-                            <img src="assets/mentor-3.svg" alt="Mentor" class="w-14 h-14 rounded-full mr-4">
-                            <div>
-                                <h3 class="font-semibold text-lg">Priyaka Agrawal</h3>
-                                <p class="text-gray-600">UI/UX Designer at Wipro, IT 2022</p>
-                            </div>
-                        </div>
-                        <div class="flex items-center text-sm text-yellow-500 mb-3">
-                            <i class="fas fa-star"></i>
-                            <i class="fas fa-star"></i>
-                            <i class="fas fa-star"></i>
-                            <i class="fas fa-star"></i>
-                            <i class="far fa-star"></i>
-                            <span class="ml-2 text-gray-600">4.0 (15 reviews)</span>
-                        </div>
-                        <div class="mb-4">
-                            <h4 class="text-sm font-medium mb-2">Skills & Expertise</h4>
-                            <div class="flex flex-wrap gap-2">
-                                <span class="bg-blue-100 text-blue-800 px-2 py-1 rounded-full text-xs">UI/UX</span>
-                                <span class="bg-blue-100 text-blue-800 px-2 py-1 rounded-full text-xs">Figma</span>
-                                <span class="bg-blue-100 text-blue-800 px-2 py-1 rounded-full text-xs">Web Design</span>
-                                <span class="bg-blue-100 text-blue-800 px-2 py-1 rounded-full text-xs">IT</span>
-                            </div>
-                        </div>
-                        <p class="text-gray-600 text-sm mb-4">Experienced UI/UX designer focused on creating intuitive user experiences. Helps students build impressive design portfolios for job applications.</p>
-                        <div class="flex justify-between items-center">
-                            <span class="text-green-600 text-sm font-medium">84% Match</span>
-                            <div class="space-x-2">
-                                <button class="px-3 py-1 border border-blue-600 text-blue-600 rounded-md hover:bg-blue-50">Message</button>
-                                <button class="px-3 py-1 bg-blue-600 text-white rounded-md hover:bg-blue-700">Connect</button>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-                
-                
-                <div class="bg-white rounded-xl shadow-sm overflow-hidden hover:shadow-md transition-shadow" data-user-id="user004">
-                    <div class="p-6">
-                        <div class="flex items-center mb-4">
-                            <img src="assets/mentor-2.svg" alt="Mentor" class="w-14 h-14 rounded-full mr-4">
-                            <div>
-                                <h3 class="font-semibold text-lg">Vanshika Lakra</h3>
-                                <p class="text-gray-600">Systems Engineer at Tech Mahindra, ECE 2023</p>
-                            </div>
-                        </div>
-                        <div class="flex items-center text-sm text-yellow-500 mb-3">
-                            <i class="fas fa-star"></i>
-                            <i class="fas fa-star"></i>
-                            <i class="fas fa-star"></i>
-                            <i class="fas fa-star"></i>
-                            <i class="fas fa-star-half-alt"></i>
-                            <span class="ml-2 text-gray-600">4.5 (12 reviews)</span>
-                        </div>
-                        <div class="mb-4">
-                            <h4 class="text-sm font-medium mb-2">Skills & Expertise</h4>
-                            <div class="flex flex-wrap gap-2">
-                                <span class="bg-blue-100 text-blue-800 px-2 py-1 rounded-full text-xs">IoT</span>
-                                <span class="bg-blue-100 text-blue-800 px-2 py-1 rounded-full text-xs">Embedded Systems</span>
-                                <span class="bg-blue-100 text-blue-800 px-2 py-1 rounded-full text-xs">C++</span>
-                                <span class="bg-blue-100 text-blue-800 px-2 py-1 rounded-full text-xs">ECE</span>
-                            </div>
-                        </div>
-                        <p class="text-gray-600 text-sm mb-4">Specializes in embedded systems and IoT device development. Guides ECE students in building practical hardware projects and preparing for interviews.</p>
-                        <div class="flex justify-between items-center">
-                            <span class="text-green-600 text-sm font-medium">82% Match</span>
-                            <div class="space-x-2">
-                                <button class="px-3 py-1 border border-blue-600 text-blue-600 rounded-md hover:bg-blue-50">Message</button>
-                                <button class="px-3 py-1 bg-blue-600 text-white rounded-md hover:bg-blue-700">Connect</button>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                
-                <div class="bg-white rounded-xl shadow-sm overflow-hidden hover:shadow-md transition-shadow" data-user-id="user005">
-                    <div class="p-6">
-                        <div class="flex items-center mb-4">
-                            <img src="assets/mentor-1.svg" alt="Mentor" class="w-14 h-14 rounded-full mr-4">
-                            <div>
-                                <h3 class="font-semibold text-lg">Akshat Bhagat</h3>
-                                <p class="text-gray-600">AI Engineer at Cognizant, AIML 2024</p>
-                            </div>
-                        </div>
-                        <div class="flex items-center text-sm text-yellow-500 mb-3">
-                            <i class="fas fa-star"></i>
-                            <i class="fas fa-star"></i>
-                            <i class="fas fa-star"></i>
-                            <i class="fas fa-star"></i>
-                            <i class="far fa-star"></i>
-                            <span class="ml-2 text-gray-600">4.0 (8 reviews)</span>
-                        </div>
-                        <div class="mb-4">
-                            <h4 class="text-sm font-medium mb-2">Skills & Expertise</h4>
-                            <div class="flex flex-wrap gap-2">
-                                <span class="bg-blue-100 text-blue-800 px-2 py-1 rounded-full text-xs">Deep Learning</span>
-                                <span class="bg-blue-100 text-blue-800 px-2 py-1 rounded-full text-xs">Computer Vision</span>
-                                <span class="bg-blue-100 text-blue-800 px-2 py-1 rounded-full text-xs">TensorFlow</span>
-                                <span class="bg-blue-100 text-blue-800 px-2 py-1 rounded-full text-xs">AIML</span>
-                            </div>
-                        </div>
-                        <p class="text-gray-600 text-sm mb-4">Recent graduate specializing in AI and computer vision. Mentors students in building deep learning projects and shares industry insights from Cognizant.</p>
-                        <div class="flex justify-between items-center">
-                            <span class="text-green-600 text-sm font-medium">79% Match</span>
-                            <div class="space-x-2">
-                                <button class="px-3 py-1 border border-blue-600 text-blue-600 rounded-md hover:bg-blue-50">Message</button>
-                                <button class="px-3 py-1 bg-blue-600 text-white rounded-md hover:bg-blue-700">Connect</button>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-            
-            <div id="more-recommendations" class="mt-8 text-center">
-                <button class="text-blue-600 hover:text-blue-800 font-medium flex items-center mx-auto">
-                    <span>View more recommendations</span>
-                    <i class="fas fa-chevron-right ml-2"></i>
-                </button>
+                <p class="col-span-full text-center py-8 text-gray-600">Loading...</p>
             </div>
         </div>
         
@@ -626,7 +431,6 @@
             }
         });
     </script>
-    <script src="js/mockUsers.js"></script>
     <script src="https://cdn.socket.io/4.6.0/socket.io.min.js"></script>
     <script src="js/socket-client.js"></script>
     <script src="js/mentorExam.js"></script>
