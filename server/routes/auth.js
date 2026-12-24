@@ -7,6 +7,7 @@ const jwt = require('jsonwebtoken');
 const { OAuth2Client } = require('google-auth-library');
 const User = require('../models/User');
 const auth = require('../middleware/auth');
+const loginLimit = require('../middleware/login-limit');
 const { getJwtSecret } = require('../utils/jwt');
 
 const googleClient = new OAuth2Client();
@@ -115,7 +116,7 @@ router.post('/register', async (req, res) => {
 // @route   POST api/auth/login
 // @desc    Login user and get token
 // @access  Public
-router.post('/login', async (req, res) => {
+router.post('/login', loginLimit, async (req, res) => {
     try {
         const { email, password } = req.body;
 

@@ -5,6 +5,7 @@ const auth = require('../middleware/auth');
 const User = require('../models/User');
 const Community = require('../models/Community');
 const { spamDetection } = require('../utils/ai-helpers');
+const { hasOnlyText } = require('../utils/search-input');
 
 // @route   GET api/communities
 // @desc    Get all communities
@@ -12,6 +13,12 @@ const { spamDetection } = require('../utils/ai-helpers');
 router.get('/', auth, async (req, res) => {
     try {
         const { type, category } = req.query;
+        if (!hasOnlyText({ type, category })) {
+            return res.status(400).json({
+                success: false,
+                message: 'Search filters must be plain text'
+            });
+        }
         
         // Build filter
         const filter = {};

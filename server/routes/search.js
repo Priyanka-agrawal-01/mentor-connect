@@ -4,13 +4,21 @@ const router = express.Router();
 const auth = require('../middleware/auth');
 const User = require('../models/User');
 const Community = require('../models/Community');
+const { hasOnlyText, containsText, getPaging } = require('../utils/search-input');
 
 // @route   GET api/search/users
 // @desc    Search users by various criteria
 // @access  Private
 router.get('/users', auth, async (req, res) => {
     try {
-        const { name, batch, branch, interest, userType, limit = 20, page = 1 } = req.query;
+        const { name, batch, branch, interest, userType } = req.query;
+        if (!hasOnlyText({ name, batch, branch, interest, userType })) {
+            return res.status(400).json({
+                success: false,
+                message: 'Search filters must be plain text'
+            });
+        }
+        const { page, limit, skip } = getPaging(req.query);
         
         // Build search criteria
         const searchQuery = {};
@@ -28,7 +36,7 @@ router.get('/users', auth, async (req, res) => {
         }
         
         if (name) {
-            const nameRegex = new RegExp(name, 'i');
+            const nameRegex = containsText(name);
             searchQuery.$or = [
                 { firstName: nameRegex },
                 { lastName: nameRegex }
@@ -36,16 +44,14 @@ router.get('/users', auth, async (req, res) => {
         }
         
         if (interest) {
-            searchQuery.interests = { $regex: interest, $options: 'i' };
+            searchQuery.interests = containsText(interest);
         }
         
         // Execute search
-        const skip = (parseInt(page) - 1) * parseInt(limit);
-        
         const users = await User.find(searchQuery)
             .select('firstName lastName profileImage batch branch userType interests skills bio')
             .skip(skip)
-            .limit(parseInt(limit))
+            .limit(limit)
             .sort({ firstName: 1 });
         
         // Get total count for pagination
@@ -56,9 +62,9 @@ router.get('/users', auth, async (req, res) => {
             users,
             pagination: {
                 total,
-                page: parseInt(page),
-                limit: parseInt(limit),
-                pages: Math.ceil(total / parseInt(limit))
+                page,
+                limit,
+                pages: Math.ceil(total / limit)
             }
         });
     } catch (err) {
@@ -75,7 +81,14 @@ router.get('/users', auth, async (req, res) => {
 // @access  Private
 router.get('/communities', auth, async (req, res) => {
     try {
-        const { name, type, category, limit = 20, page = 1 } = req.query;
+        const { name, type, category } = req.query;
+        if (!hasOnlyText({ name, type, category })) {
+            return res.status(400).json({
+                success: false,
+                message: 'Search filters must be plain text'
+            });
+        }
+        const { page, limit, skip } = getPaging(req.query);
         
         // Build search criteria
         const searchQuery = {};
@@ -89,16 +102,14 @@ router.get('/communities', auth, async (req, res) => {
         }
         
         if (name) {
-            searchQuery.name = { $regex: name, $options: 'i' };
+            searchQuery.name = containsText(name);
         }
         
         // Execute search
-        const skip = (parseInt(page) - 1) * parseInt(limit);
-        
         const communities = await Community.find(searchQuery)
             .select('name description type category coverImage members')
             .skip(skip)
-            .limit(parseInt(limit))
+            .limit(limit)
             .sort({ name: 1 })
             .populate({
                 path: 'members',
@@ -114,9 +125,9 @@ router.get('/communities', auth, async (req, res) => {
             communities,
             pagination: {
                 total,
-                page: parseInt(page),
-                limit: parseInt(limit),
-                pages: Math.ceil(total / parseInt(limit))
+                page,
+                limit,
+                pages: Math.ceil(total / limit)
             }
         });
     } catch (err) {
