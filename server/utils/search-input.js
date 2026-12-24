@@ -14,6 +14,11 @@ function containsText(text) {
     return new RegExp(escaped, 'i');
 }
 
+// "Sana Khan" becomes one pattern per word, so first and last names can each match a word
+function containsEachWord(text) {
+    return text.trim().slice(0, MAX_TEXT_LENGTH).split(/\s+/).map(containsText);
+}
+
 function wholeNumber(value, fallback, max) {
     const number = Number.parseInt(value, 10);
     return number >= 1 ? Math.min(number, max) : fallback;
@@ -27,4 +32,4 @@ function getPaging({ page, limit }) {
     return { ...paging, skip: (paging.page - 1) * paging.limit };
 }
 
-module.exports = { hasOnlyText, containsText, getPaging };
+module.exports = { hasOnlyText, containsText, containsEachWord, getPaging };

@@ -4,15 +4,25 @@ const router = express.Router();
 const auth = require('../middleware/auth');
 const User = require('../models/User');
 const Community = require('../models/Community');
-const { hasOnlyText, containsText, getPaging } = require('../utils/search-input');
+const { hasOnlyText, containsText, containsEachWord, getPaging } = require('../utils/search-input');
+
+// Compares text without regard to capitals, so "cse" and "CSE" are the same branch
+const IGNORE_CASE = { locale: 'en', strength: 2 };
+
+// _id comes last so people with equal values keep their order from page to page
+const USER_SORTS = {
+    name: { firstName: 1, lastName: 1, _id: 1 },
+    batch: { batch: -1, firstName: 1, lastName: 1, _id: 1 },
+    recent: { lastSeen: -1, _id: 1 }
+};
 
 // @route   GET api/search/users
-// @desc    Search users by various criteria
+// @desc    Search other users by name, batch, branch, interest, type and availability
 // @access  Private
 router.get('/users', auth, async (req, res) => {
     try {
-        const { name, batch, branch, interest, userType } = req.query;
-        if (!hasOnlyText({ name, batch, branch, interest, userType })) {
+        const { name, batch, branch, interest, userType, available, sort } = req.query;
+        if (!hasOnlyText({ name, batch, branch, interest, userType, available, sort })) {
             return res.status(400).json({
                 success: false,
                 message: 'Search filters must be plain text'
@@ -20,42 +30,35 @@ router.get('/users', auth, async (req, res) => {
         }
         const { page, limit, skip } = getPaging(req.query);
         
-        // Build search criteria
-        const searchQuery = {};
+        // Everyone except the person searching, narrowed down by each filter
+        const conditions = [{ _id: { $ne: req.user.id } }];
         
-        if (userType) {
-            searchQuery.userType = userType;
-        }
+        if (userType) conditions.push({ userType });
+        if (batch) conditions.push({ batch });
+        if (branch) conditions.push({ branch });
+        if (interest) conditions.push({ interests: interest });
         
-        if (batch) {
-            searchQuery.batch = batch;
-        }
-        
-        if (branch) {
-            searchQuery.branch = branch;
-        }
+        // Only mentors can be asked for mentorship, whatever a student's profile says
+        if (available === 'true') conditions.push({ userType: 'mentor', availableForMentorship: true });
         
         if (name) {
-            const nameRegex = containsText(name);
-            searchQuery.$or = [
-                { firstName: nameRegex },
-                { lastName: nameRegex }
-            ];
+            containsEachWord(name).forEach(word => {
+                conditions.push({ $or: [{ firstName: word }, { lastName: word }] });
+            });
         }
         
-        if (interest) {
-            searchQuery.interests = containsText(interest);
-        }
+        const searchQuery = { $and: conditions };
         
         // Execute search
         const users = await User.find(searchQuery)
-            .select('firstName lastName profileImage batch branch userType interests skills bio')
+            .select('firstName lastName profileImage title batch branch userType interests skills bio availableForMentorship')
+            .collation(IGNORE_CASE)
+            .sort(Object.hasOwn(USER_SORTS, sort) ? USER_SORTS[sort] : USER_SORTS.name)
             .skip(skip)
-            .limit(limit)
-            .sort({ firstName: 1 });
+            .limit(limit);
         
         // Get total count for pagination
-        const total = await User.countDocuments(searchQuery);
+        const total = await User.countDocuments(searchQuery).collation(IGNORE_CASE);
         
         res.json({
             success: true,
@@ -144,7 +147,7 @@ router.get('/communities', auth, async (req, res) => {
 // @access  Private
 router.get('/batches', auth, async (req, res) => {
     try {
-        const batches = await User.distinct('batch');
+        const batches = await User.distinct('batch').collation(IGNORE_CASE);
         
         res.json({
             success: true,
@@ -164,7 +167,7 @@ router.get('/batches', auth, async (req, res) => {
 // @access  Private
 router.get('/branches', auth, async (req, res) => {
     try {
-        const branches = await User.distinct('branch');
+        const branches = await User.distinct('branch').collation(IGNORE_CASE);
         
         res.json({
             success: true,
@@ -184,23 +187,11 @@ router.get('/branches', auth, async (req, res) => {
 // @access  Private
 router.get('/interests', auth, async (req, res) => {
     try {
-        // This is more complex since interests is an array
-        const users = await User.find({}, { interests: 1 });
-        const interestSet = new Set();
-        
-        users.forEach(user => {
-            if (user.interests && user.interests.length) {
-                user.interests.forEach(interest => {
-                    if (interest) interestSet.add(interest);
-                });
-            }
-        });
-        
-        const interests = Array.from(interestSet).sort();
+        const interests = await User.distinct('interests').collation(IGNORE_CASE);
         
         res.json({
             success: true,
-            interests
+            interests: interests.filter(interest => interest) // Filter out null/empty values
         });
     } catch (err) {
         console.error(err.message);
